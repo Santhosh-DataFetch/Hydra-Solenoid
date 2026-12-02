@@ -4,12 +4,15 @@
 
 ### *Delta Noir Isometric Pulse-Routing Strategy Game*
 
+[![Play Live](https://img.shields.io/badge/Play%20Live-hydra--solenoid.vercel.app-71E6E0?style=for-the-badge&logo=vercel&logoColor=091522&labelColor=091522)](https://hydra-solenoid.vercel.app)
 [![Engine](https://img.shields.io/badge/Engine-HTML5%20Canvas%202D-71E6E0?style=for-the-badge&logo=html5&logoColor=091522&labelColor=091522)](src/renderer.js)
 [![Modules](https://img.shields.io/badge/JavaScript-Vanilla%20ES%20Modules-FFAD4D?style=for-the-badge&logo=javascript&logoColor=091522&labelColor=091522)](src/main.js)
 [![Audio](https://img.shields.io/badge/Audio-Procedural%20Web%20Audio-9A75D4?style=for-the-badge&labelColor=091522)](src/audio.js)
 [![Sectors](https://img.shields.io/badge/Campaign-5%20Playable%20Sectors-B86D42?style=for-the-badge&labelColor=091522)](src/levels.js)
 [![Assets](https://img.shields.io/badge/Artwork-100%25%20Procedural-167B83?style=for-the-badge&labelColor=091522)](ASSET_CREDITS.md)
 [![Dependencies](https://img.shields.io/badge/Dependencies-Zero-E8F3F4?style=for-the-badge&labelColor=091522)](README.md)
+
+### 🌐 [Launch HYDRA SOLENOID Live → `https://hydra-solenoid.vercel.app`](https://hydra-solenoid.vercel.app)
 
 *Set inside an enormous abandoned hydraulic research complex built into a braided river delta, **HYDRA SOLENOID** challenges operators to fire magnetic plungers across confluent-canal arrays, compensate for asymmetric transit delays, outmaneuver targeted EMP lockouts, and route around silted floodgates to engage mechanical pin-locks in tight rhythmic cadence.*
 
@@ -25,7 +28,7 @@
 - [Simulation & Systems Architecture](#-simulation--systems-architecture)
 - [Delta Noir Art Direction & Palette](#-delta-noir-art-direction--palette)
 - [Procedural Audio Synthesis](#-procedural-audio-synthesis)
-- [Quick Start & Local Serving](#-quick-start--local-serving)
+- [Play Online or Run Locally](#-play-online-or-run-locally)
 - [Verification & Automated Tests](#-verification--automated-tests)
 - [Repository Structure](#-repository-structure)
 
@@ -120,9 +123,11 @@ flowchart LR
 
 ---
 
-## 🚀 Quick Start & Local Serving
+## 🚀 Play Online or Run Locally
 
-Because the project uses native browser ES modules (`<script type="module">`), serve it over HTTP rather than opening `index.html` directly via `file://`:
+- **Play Live in Browser**: **[https://hydra-solenoid.vercel.app](https://hydra-solenoid.vercel.app)**
+
+Because the project uses native browser ES modules (`<script type="module">`), serve it over HTTP when running locally rather than opening `index.html` directly via `file://`:
 
 ```bash
 git clone https://github.com/Santhosh-DataFetch/Hydra-Solenoid.git
