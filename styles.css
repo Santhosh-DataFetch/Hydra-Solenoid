@@ -650,3 +650,175 @@ kbd {
   color: var(--pulse-cyan);
 }
 
+.pinlock-feedback.warn {
+  color: var(--warning-amber);
+}
+
+/* BOTTOM RHYTHM TIMELINE */
+.hud-bottom {
+  position: absolute;
+  bottom: 12px;
+  left: 14px;
+  right: 14px;
+  padding: 10px 14px;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.timeline-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.timeline-title-group {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.timeline-hint {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  color: var(--text-muted);
+}
+
+.timing-judgment {
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  min-height: 18px;
+}
+
+.timing-judgment.perfect {
+  color: var(--pulse-cyan);
+}
+
+.timing-judgment.early,
+.timing-judgment.late {
+  color: var(--warning-amber);
+}
+
+.timing-judgment.miss {
+  color: #ff7a66;
+}
+
+.rhythm-track-wrap {
+  position: relative;
+  height: 44px;
+  background: rgba(7, 17, 28, 0.9);
+  border: 1px solid rgba(22, 123, 131, 0.42);
+  border-radius: 5px;
+  overflow: hidden;
+}
+
+.rhythm-track {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.rhythm-window-zone {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  border-radius: 3px;
+  background: rgba(22, 123, 131, 0.24);
+  border: 1px dashed rgba(113, 230, 224, 0.45);
+}
+
+.rhythm-window-zone.active-target {
+  background: rgba(113, 230, 224, 0.2);
+  border-style: solid;
+  border-color: var(--pulse-cyan);
+}
+
+.rhythm-beat-marker {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  width: 3px;
+  background: var(--copper-bright);
+  transform: translateX(-50%);
+}
+
+.rhythm-beat-label {
+  position: absolute;
+  top: 4px;
+  transform: translateX(-50%);
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  background: rgba(9, 21, 34, 0.85);
+  padding: 1px 5px;
+  border-radius: 3px;
+  border: 1px solid rgba(184, 109, 66, 0.55);
+  white-space: nowrap;
+}
+
+.rhythm-beat-marker.done {
+  background: var(--pulse-cyan);
+}
+
+.rhythm-playhead {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: #ffffff;
+  box-shadow: 0 0 8px var(--pulse-cyan);
+  left: 0%;
+  opacity: 0.25;
+}
+
+.rhythm-playhead.live {
+  opacity: 1;
+}
+
+.rhythm-pulse-dot {
+  position: absolute;
+  bottom: 6px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--pulse-cyan);
+  border: 2px solid #ffffff;
+  box-shadow: 0 0 10px var(--pulse-cyan);
+  transform: translateX(-50%);
+}
+
+.solenoid-quick-bar {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.quick-sol-btn {
+  flex: 1 1 130px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 4px;
+  background: rgba(16, 59, 73, 0.35);
+  border: 1px solid rgba(184, 109, 66, 0.42);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  cursor: pointer;
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+
+.quick-sol-btn.selected {
+  border-color: var(--pulse-cyan);
+  background: rgba(22, 123, 131, 0.45);
+}
+
+.quick-sol-btn.emp-locked {
