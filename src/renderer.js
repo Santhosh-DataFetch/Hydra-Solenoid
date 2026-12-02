@@ -512,5 +512,367 @@ export class Renderer {
     }
   }
 
+  // ─── Solenoid Nodes ─────────────────────────────────────────────────
+
+  drawSolenoid(sol) {
+    const ctx = this.ctx;
+    const scale = this.camera.scale;
+    const sc = this.ws(sol.wx, sol.wy, sol.wz);
+    const t = this.wallTime;
+
+    const isEmpLocked = sol.empLockRemaining > 0;
+    const isCooldown = sol.cooldownRemaining > 0;
+
+    const baseH = 28 * scale;
+    const bodyW = 36 * scale;
+    const bodyH = 20 * scale;
+    const plungerRecoil = easeOutCubic(sol.plungerAnim) * 10 * scale;
+    const idleVibration = Math.sin(t * 3.4 + sol.wx * 2.3) * 0.5 * scale;
+
+    // Shadow
+    ctx.save();
+    ctx.globalAlpha = 0.3;
+    ctx.fillStyle = '#000000';
+    ctx.beginPath();
+    ctx.ellipse(sc.x, sc.y + baseH * 0.3, bodyW * 0.7, bodyH * 0.3, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Base plinth (isometric box)
+    const baseC = isEmpLocked ? '#1A112E' : '#152130';
+    const baseLeft = isEmpLocked ? '#0E0A1E' : '#0E1824';
+    const baseRight = isEmpLocked ? '#1E1538' : '#12202C';
+    this.drawIsoBox(ctx, sc.x, sc.y + baseH * 0.6, bodyW * 1.2, bodyH * 0.7, baseH * 0.45,
+      baseC, baseLeft, baseRight, 'rgba(22,123,131,0.3)');
+
+    // Copper coil windings
+    const coilY = sc.y + idleVibration;
+    const coilGlow = sol.coilGlow;
+    const coilR = 12 * scale;
+    const coilCount = 5;
+
+    for (let i = 0; i < coilCount; i += 1) {
+      const fy = coilY - (i * 4.5 * scale);
+      const ellW = coilR * (1 - i * 0.06);
+      const brightness = isEmpLocked ? 0.25 : (0.6 + coilGlow * 0.4 + Math.sin(t * 2.2 + i) * 0.08);
+
+      ctx.save();
+      ctx.globalAlpha = brightness;
+      const coilStroke = isEmpLocked ? PALETTE.EMP_VIOLET : PALETTE.COPPER;
+      ctx.strokeStyle = coilStroke;
+      ctx.lineWidth = 2.4 * scale;
+      ctx.beginPath();
+      ctx.ellipse(sc.x, fy, ellW, ellW * 0.44, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Coil glow halo
+    if (coilGlow > 0.05 || sol.selected) {
+      const halpha = sol.selected ? 0.28 : coilGlow * 0.35;
+      ctx.save();
+      ctx.globalAlpha = halpha;
+      const hg = ctx.createRadialGradient(sc.x, coilY, 0, sc.x, coilY, 30 * scale);
+      hg.addColorStop(0, PALETTE.COPPER_LIGHT);
+      hg.addColorStop(1, 'transparent');
+      ctx.fillStyle = hg;
+      ctx.beginPath();
+      ctx.arc(sc.x, coilY, 30 * scale, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Plunger piston
+    const plungerY = sc.y - 12 * scale - plungerRecoil;
+    ctx.save();
+    ctx.fillStyle = isEmpLocked ? PALETTE.EMP_VIOLET : (sol.selected ? PALETTE.PULSE_CYAN : '#8DBAC5');
+    ctx.strokeStyle = isEmpLocked ? PALETTE.EMP_CORE : PALETTE.COPPER_LIGHT;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.rect(sc.x - 4 * scale, plungerY - 14 * scale, 8 * scale, 18 * scale);
+    ctx.fill();
+    ctx.stroke();
+
+    // Plunger head diamond
+    ctx.beginPath();
+    ctx.moveTo(sc.x, plungerY - 18 * scale);
+    ctx.lineTo(sc.x + 7 * scale, plungerY - 12 * scale);
+    ctx.lineTo(sc.x, plungerY - 6 * scale);
+    ctx.lineTo(sc.x - 7 * scale, plungerY - 12 * scale);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    // EMP flash overlay
+    if (sol.empFlash > 0.05) {
+      ctx.save();
+      ctx.globalAlpha = sol.empFlash * 0.65;
+      const eg = ctx.createRadialGradient(sc.x, sc.y, 0, sc.x, sc.y, 36 * scale);
+      eg.addColorStop(0, PALETTE.EMP_CORE);
+      eg.addColorStop(0.4, PALETTE.EMP_VIOLET);
+      eg.addColorStop(1, 'transparent');
+      ctx.fillStyle = eg;
+      ctx.beginPath();
+      ctx.arc(sc.x, sc.y, 36 * scale, 0, Math.PI * 2);
+      ctx.fill();
+      // Spark arcs
+      for (let i = 0; i < 6; i += 1) {
+        const a = (Math.PI * 2 * i) / 6 + t * 8;
+        const r1 = 14 * scale;
+        const r2 = 22 * scale + Math.sin(t * 11 + i) * 4 * scale;
+        ctx.strokeStyle = PALETTE.EMP_CORE;
+        ctx.lineWidth = 1.2;
+        ctx.globalAlpha = sol.empFlash * 0.9;
+        ctx.beginPath();
+        ctx.moveTo(sc.x + Math.cos(a) * r1, sc.y + Math.sin(a) * r1 * 0.5);
+        ctx.lineTo(sc.x + Math.cos(a) * r2, sc.y + Math.sin(a) * r2 * 0.5);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // EMP lock timer ring
+    if (isEmpLocked) {
+      const lockProg = sol.empLockRemaining / Math.max(0.01, sol.empLockTotal);
+      ctx.save();
+      ctx.strokeStyle = PALETTE.EMP_VIOLET;
+      ctx.lineWidth = 2.5;
+      ctx.globalAlpha = 0.9;
+      ctx.beginPath();
+      ctx.arc(sc.x, sc.y - 8 * scale, 20 * scale, -Math.PI * 0.5, -Math.PI * 0.5 + lockProg * Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Selection ring
+    if (sol.selected) {
+      ctx.save();
+      ctx.strokeStyle = PALETTE.PULSE_CYAN;
+      ctx.lineWidth = 2.4;
+      ctx.globalAlpha = 0.8 + Math.sin(t * 3.8) * 0.15;
+      ctx.beginPath();
+      ctx.ellipse(sc.x, sc.y, 26 * scale, 14 * scale, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Hover ring
+    if (sol.hovered && !sol.selected) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(113,230,224,0.42)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.ellipse(sc.x, sc.y, 24 * scale, 12 * scale, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Cooldown fill ring
+    if (isCooldown && !isEmpLocked) {
+      const cdProg = 1 - sol.cooldownRemaining / sol.cooldownDuration;
+      ctx.save();
+      ctx.strokeStyle = PALETTE.WARNING_AMBER;
+      ctx.lineWidth = 2;
+      ctx.globalAlpha = 0.65;
+      ctx.beginPath();
+      ctx.arc(sc.x, sc.y - 8 * scale, 20 * scale, -Math.PI * 0.5, -Math.PI * 0.5 + cdProg * Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Hotkey label
+    ctx.save();
+    ctx.globalAlpha = 0.88;
+    ctx.font = `bold ${Math.max(10, 11 * scale)}px monospace`;
+    ctx.fillStyle = isEmpLocked ? PALETTE.EMP_VIOLET : (sol.selected ? PALETTE.PULSE_CYAN : PALETTE.COPPER_LIGHT);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`[${sol.hotkey}]`, sc.x, sc.y + 24 * scale);
+
+    ctx.font = `${Math.max(8, 9 * scale)}px monospace`;
+    ctx.fillStyle = isEmpLocked ? PALETTE.EMP_VIOLET : PALETTE.TEXT_MUTED || '#93aeb5';
+    ctx.fillText(sol.shortLabel, sc.x, sc.y + 34 * scale);
+    ctx.restore();
+  }
+
+  // ─── Junction Nodes ─────────────────────────────────────────────────
+
+  drawJunction(junction) {
+    const ctx = this.ctx;
+    const scale = this.camera.scale;
+    const sc = this.ws(junction.wx, junction.wy, junction.wz);
+    const t = this.wallTime;
+
+    const r = 14 * scale;
+    const glow = junction.activityGlow;
+
+    // Base hex
+    ctx.save();
+    ctx.fillStyle = 'rgba(16,59,73,0.8)';
+    ctx.strokeStyle = `rgba(22,123,131,${0.5 + glow * 0.5})`;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    for (let i = 0; i < 6; i += 1) {
+      const a = (i / 6) * Math.PI * 2 - Math.PI / 6;
+      const mx = sc.x + Math.cos(a) * r;
+      const my = sc.y + Math.sin(a) * r * 0.52;
+      if (i === 0) ctx.moveTo(mx, my);
+      else ctx.lineTo(mx, my);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    // Vane turbine blades
+    const vanes = 4;
+    for (let v = 0; v < vanes; v += 1) {
+      const angle = junction.vaneAngle + (v / vanes) * Math.PI * 2;
+      const vr = r * 0.56;
+      const x1 = sc.x + Math.cos(angle) * vr * 0.25;
+      const y1 = sc.y + Math.sin(angle) * vr * 0.12;
+      const x2 = sc.x + Math.cos(angle) * vr;
+      const y2 = sc.y + Math.sin(angle) * vr * 0.5;
+      ctx.save();
+      ctx.strokeStyle = `rgba(184,109,66,${0.5 + glow * 0.45})`;
+      ctx.lineWidth = 2.5;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Activity glow
+    if (glow > 0.04) {
+      const rg = ctx.createRadialGradient(sc.x, sc.y, 0, sc.x, sc.y, r * 1.8);
+      rg.addColorStop(0, `rgba(113,230,224,${glow * 0.5})`);
+      rg.addColorStop(1, 'transparent');
+      ctx.fillStyle = rg;
+      ctx.beginPath();
+      ctx.arc(sc.x, sc.y, r * 1.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Junction label
+    ctx.save();
+    ctx.globalAlpha = 0.72;
+    ctx.font = `${Math.max(7, 8 * scale)}px monospace`;
+    ctx.fillStyle = PALETTE.DELTA_TEAL;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(junction.name.split(' ')[0].toUpperCase(), sc.x, sc.y + r * 1.9);
+    ctx.restore();
+  }
+
+  // ─── Pin-Locks ───────────────────────────────────────────────────────
+
+  drawPinLock(lock) {
+    const ctx = this.ctx;
+    const scale = this.camera.scale;
+    const sc = this.ws(lock.wx, lock.wy, lock.wz);
+    const t = this.wallTime;
+
+    const isEngaged = lock.state === PINLOCK_STATE.ENGAGED;
+    const isFailed = lock.state === PINLOCK_STATE.FAILED;
+    const isArmed = lock.state === PINLOCK_STATE.ARMED || lock.state === PINLOCK_STATE.IN_PROGRESS;
+
+    const r = 18 * scale;
+    const bodyColor = isEngaged ? '#1A5540' : (isFailed ? '#3D1A18' : '#141E2A');
+    const rimColor = isEngaged ? PALETTE.PULSE_CYAN : (isFailed ? PALETTE.WARNING_AMBER : 'rgba(184,109,66,0.7)');
+    const latchGlow = lock.latchGlow;
+    const engageFlash = lock.engageFlash;
+
+    // Shadow disc
+    ctx.save();
+    ctx.globalAlpha = 0.28;
+    ctx.fillStyle = '#000000';
+    ctx.beginPath();
+    ctx.ellipse(sc.x, sc.y + r * 0.5, r * 0.9, r * 0.35, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Body disc
+    ctx.save();
+    ctx.fillStyle = bodyColor;
+    ctx.strokeStyle = rimColor;
+    ctx.lineWidth = isEngaged ? 2.5 : 1.8;
+    ctx.beginPath();
+    ctx.arc(sc.x, sc.y, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    // Copper latch rim
+    ctx.save();
+    ctx.globalAlpha = 0.55 + latchGlow * 0.4;
+    ctx.strokeStyle = PALETTE.COPPER_LIGHT;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(sc.x, sc.y, r * 0.7, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+
+    // Pin teeth rows
+    const pinCount = lock.sequence.length;
+    for (let i = 0; i < pinCount; i += 1) {
+      const angle = ((i / pinCount) * Math.PI * 2) - Math.PI * 0.5;
+      const engaged = i < lock.completedSteps.length;
+      const pinAmt = lock.pinAnim[i] ?? 0;
+      const pr = r * (0.4 + pinAmt * 0.28);
+      const px = sc.x + Math.cos(angle) * pr;
+      const py = sc.y + Math.sin(angle) * pr * 0.52;
+
+      ctx.save();
+      ctx.fillStyle = engaged
+        ? PALETTE.PULSE_CYAN
+        : (i === lock.completedSteps.length && isArmed
+          ? `rgba(113,230,224,${0.3 + Math.sin(t * 3.5 + i) * 0.2})`
+          : 'rgba(93,114,125,0.55)');
+      ctx.beginPath();
+      ctx.arc(px, py, 3.5 * scale, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Engage flash bloom
+    if (engageFlash > 0.04) {
+      ctx.save();
+      ctx.globalAlpha = engageFlash * 0.65;
+      const bg = ctx.createRadialGradient(sc.x, sc.y, 0, sc.x, sc.y, r * 2.5);
+      bg.addColorStop(0, PALETTE.PULSE_CYAN);
+      bg.addColorStop(0.5, 'rgba(113,230,224,0.3)');
+      bg.addColorStop(1, 'transparent');
+      ctx.fillStyle = bg;
+      ctx.beginPath();
+      ctx.arc(sc.x, sc.y, r * 2.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Status icon
+    if (isEngaged) {
+      ctx.save();
+      ctx.fillStyle = PALETTE.PULSE_CYAN;
+      ctx.font = `bold ${Math.max(12, 14 * scale)}px sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('✓', sc.x, sc.y - 1 * scale);
+      ctx.restore();
+    }
+
+    // Lock name label
+    ctx.save();
+    ctx.globalAlpha = 0.88;
+    ctx.font = `bold ${Math.max(8, 9 * scale)}px monospace`;
+    ctx.fillStyle = isEngaged ? PALETTE.PULSE_CYAN : (isFailed ? PALETTE.WARNING_AMBER : PALETTE.COPPER_LIGHT);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(lock.name.split(' ').slice(-1)[0].toUpperCase(), sc.x, sc.y + r + 10 * scale);
+    ctx.restore();
+  }
+
   render() {}
 }
