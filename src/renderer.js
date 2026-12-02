@@ -214,5 +214,303 @@ export class Renderer {
     }
   }
 
+  // ─── Canal Segments ─────────────────────────────────────────────────
+
+  drawCanals(edges, network) {
+    const ctx = this.ctx;
+    const scale = this.camera.scale;
+
+    for (const edge of edges) {
+      const fromInfo = network.nodeById.get(edge.from);
+      const toInfo = network.nodeById.get(edge.to);
+      if (!fromInfo || !toInfo) continue;
+
+      const A = fromInfo.entity;
+      const B = toInfo.entity;
+      const asc = this.ws(A.wx, A.wy, A.wz || 0);
+      const bsc = this.ws(B.wx, B.wy, B.wz || 0);
+
+      const fg = network.getFloodgateForEdge(edge.id);
+      const isSilted = fg && fg.isSilted();
+      const isBlocked = fg && !fg.isPassable();
+
+      const canalW = 13 * scale;
+      ctx.save();
+
+      // 1. Stone / oxidized copper canal wall casing (drawn underneath water)
+      ctx.strokeStyle = isSilted ? 'rgba(102,81,60,0.75)' : 'rgba(25, 48, 66, 0.95)';
+      ctx.lineWidth = canalW + 6 * scale;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(asc.x, asc.y);
+      ctx.lineTo(bsc.x, bsc.y);
+      ctx.stroke();
+
+      // Copper edge trim
+      ctx.strokeStyle = isSilted ? 'rgba(139,112,85,0.45)' : 'rgba(184,109,66,0.34)';
+      ctx.lineWidth = canalW + 7.5 * scale;
+      ctx.stroke();
+
+      // 2. Water / sediment body
+      const gradient = ctx.createLinearGradient(asc.x, asc.y, bsc.x, bsc.y);
+      if (isSilted) {
+        gradient.addColorStop(0, 'rgba(102,81,60,0.88)');
+        gradient.addColorStop(0.5, 'rgba(82,61,40,0.92)');
+        gradient.addColorStop(1, 'rgba(102,81,60,0.88)');
+      } else if (isBlocked) {
+        gradient.addColorStop(0, 'rgba(12,38,49,0.78)');
+        gradient.addColorStop(1, 'rgba(12,38,49,0.78)');
+      } else {
+        const flowPhase = ((this.wallTime * 0.55 + (A.wx + A.wy) * 0.35) % 1);
+        gradient.addColorStop(0, 'rgba(16,59,73,0.92)');
+        gradient.addColorStop(clamp(flowPhase, 0.12, 0.88), 'rgba(22,123,131,0.86)');
+        gradient.addColorStop(1, 'rgba(12,46,60,0.92)');
+      }
+
+      ctx.strokeStyle = gradient;
+      ctx.lineWidth = canalW;
+      ctx.beginPath();
+      ctx.moveTo(asc.x, asc.y);
+      ctx.lineTo(bsc.x, bsc.y);
+      ctx.stroke();
+
+      // 3. Animated water surface sheen & directional flow chevrons (open canals)
+      if (!isSilted && !isBlocked) {
+        const wt = this.wallTime;
+        const rippleAlpha = 0.22 + Math.sin(wt * 1.8 + (A.wx + A.wy)) * 0.08;
+        const midX = (asc.x + bsc.x) * 0.5 + Math.sin(wt * 2.2) * 2;
+        const midY = (asc.y + bsc.y) * 0.5 + Math.cos(wt * 1.9) * 1.4;
+        ctx.globalAlpha = rippleAlpha;
+        ctx.strokeStyle = PALETTE.PULSE_CYAN;
+        ctx.lineWidth = 1.4 * scale;
+        ctx.beginPath();
+        ctx.moveTo(asc.x, asc.y);
+        ctx.quadraticCurveTo(midX, midY, bsc.x, bsc.y);
+        ctx.stroke();
+
+        // Directional flow chevrons along open canal
+        const angle = Math.atan2(bsc.y - asc.y, bsc.x - asc.x);
+        ctx.globalAlpha = 0.45;
+        ctx.strokeStyle = PALETTE.PULSE_CYAN;
+        ctx.lineWidth = 1.6 * scale;
+        for (let k = 0; k < 2; k += 1) {
+          const ft = ((wt * 0.45 + k * 0.5) % 0.72) + 0.14;
+          const cx = asc.x + (bsc.x - asc.x) * ft;
+          const cy = asc.y + (bsc.y - asc.y) * ft;
+          const cs = 4.5 * scale;
+          ctx.beginPath();
+          ctx.moveTo(cx - Math.cos(angle - 0.6) * cs, cy - Math.sin(angle - 0.6) * cs);
+          ctx.lineTo(cx, cy);
+          ctx.lineTo(cx - Math.cos(angle + 0.6) * cs, cy - Math.sin(angle + 0.6) * cs);
+          ctx.stroke();
+        }
+      } else if (isSilted) {
+        // Diagonal silt striations
+        ctx.globalAlpha = 0.42;
+        ctx.strokeStyle = PALETTE.SILT_LIGHT;
+        ctx.lineWidth = 1.8 * scale;
+        ctx.setLineDash([4 * scale, 5 * scale]);
+        ctx.beginPath();
+        ctx.moveTo(asc.x, asc.y);
+        ctx.lineTo(bsc.x, bsc.y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      ctx.restore();
+
+      // Canal delay badge (shifted toward upstream when a non-silted gate sits on the edge)
+      if (edge.label) {
+        const hasGate = Boolean(fg && !isSilted);
+        const labelT = hasGate ? 0.34 : 0.5;
+        const mx = asc.x + (bsc.x - asc.x) * labelT;
+        const my = asc.y + (bsc.y - asc.y) * labelT + (isSilted ? 12 * scale : 0);
+        ctx.save();
+        ctx.globalAlpha = isBlocked ? 0.68 : 0.9;
+        ctx.font = `${Math.max(9, 10 * scale)}px monospace`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        const tw = ctx.measureText(edge.label).width;
+        ctx.fillStyle = 'rgba(9,21,34,0.88)';
+        ctx.fillRect(mx - tw * 0.5 - 4, my - 7, tw + 8, 14);
+        ctx.fillStyle = isSilted ? PALETTE.SILT_LIGHT : (isBlocked ? '#93aeb5' : PALETTE.PULSE_CYAN);
+        ctx.fillText(edge.label, mx, my);
+        ctx.restore();
+      }
+    }
+  }
+
+  drawSiltedWarningIcons(edges, network) {
+    const ctx = this.ctx;
+    const scale = this.camera.scale;
+    for (const edge of edges) {
+      const fg = network.getFloodgateForEdge(edge.id);
+      if (!fg || !fg.isSilted()) continue;
+
+      const A = network.nodeById.get(edge.from)?.entity;
+      const B = network.nodeById.get(edge.to)?.entity;
+      if (!A || !B) continue;
+
+      const mx = (this.ws(A.wx, A.wy).x + this.ws(B.wx, B.wy).x) * 0.5;
+      const my = (this.ws(A.wx, A.wy).y + this.ws(B.wx, B.wy).y) * 0.5;
+      const sz = 13 * scale;
+
+      ctx.save();
+      ctx.globalAlpha = 0.92;
+
+      // Dark silt badge background
+      ctx.fillStyle = 'rgba(9,21,34,0.9)';
+      ctx.beginPath();
+      ctx.arc(mx, my - 14, sz + 2, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Silt bar icon (sediment stripes)
+      ctx.fillStyle = PALETTE.SILT_BROWN;
+      ctx.beginPath();
+      ctx.roundRect(mx - sz * 0.75, my - 14 - sz * 0.5, sz * 1.5, sz * 0.35, 2);
+      ctx.fill();
+      ctx.fillStyle = PALETTE.SILT_LIGHT;
+      ctx.beginPath();
+      ctx.roundRect(mx - sz * 0.55, my - 14 - sz * 0.1, sz * 1.1, sz * 0.3, 2);
+      ctx.fill();
+      ctx.fillStyle = PALETTE.SILT_BROWN;
+      ctx.beginPath();
+      ctx.roundRect(mx - sz * 0.65, my - 14 + sz * 0.3, sz * 1.3, sz * 0.28, 2);
+      ctx.fill();
+
+      // SILTED label
+      ctx.font = `bold ${Math.max(8, 7 * scale)}px monospace`;
+      ctx.fillStyle = PALETTE.WARNING_AMBER;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('SILTED', mx, my);
+      ctx.restore();
+    }
+  }
+
+  // ─── Floodgates ──────────────────────────────────────────────────────
+
+  drawFloodgates(floodgates, network) {
+    const ctx = this.ctx;
+    const scale = this.camera.scale;
+
+    for (const fg of floodgates) {
+      if (fg.isSilted()) continue; // silted drawn with canal icon
+      const edge = network.edgeById?.get(fg.edgeId);
+      const A = network.nodeById.get(edge?.from)?.entity;
+      const B = network.nodeById.get(edge?.to)?.entity;
+      if (!A || !B) continue;
+
+      const t = fg.openAmount;
+      const asc = this.ws(A.wx, A.wy);
+      const bsc = this.ws(B.wx, B.wy);
+      // Place floodgate downstream of the delay badge so they never overlap
+      const gateT = 0.64;
+      const mx = asc.x + (bsc.x - asc.x) * gateT;
+      const my = asc.y + (bsc.y - asc.y) * gateT;
+
+      const gateH = 20 * scale * (1 - t * 0.85);
+      const gateW = 16 * scale;
+
+      ctx.save();
+      const isOpen = fg.state === FLOODGATE_STATE.OPEN;
+      ctx.fillStyle = isOpen ? 'rgba(22,123,131,0.72)' : 'rgba(24,38,50,0.92)';
+      ctx.strokeStyle = isOpen ? PALETTE.PULSE_CYAN : 'rgba(184,109,66,0.8)';
+      ctx.lineWidth = 1.6;
+      ctx.fillRect(mx - gateW * 0.5, my - gateH, gateW, gateH);
+      ctx.strokeRect(mx - gateW * 0.5, my - gateH, gateW, gateH);
+
+      // Turbulence at base when open or clearing
+      if (fg.state === FLOODGATE_STATE.OPEN || fg.state === FLOODGATE_STATE.CLEARING) {
+        const bubbleX = mx + Math.sin(fg.turbulencePhase) * 4 * scale;
+        ctx.globalAlpha = 0.4;
+        ctx.fillStyle = PALETTE.FOAM;
+        ctx.beginPath();
+        ctx.arc(bubbleX, my + 4, 2.8 * scale, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.restore();
+    }
+  }
+
+  // ─── Pulses ─────────────────────────────────────────────────────────
+
+  drawPulses(pulses, network) {
+    const ctx = this.ctx;
+    const scale = this.camera.scale;
+
+    for (const pulse of pulses) {
+      if (pulse.state !== PULSE_STATE.TRAVELING) continue;
+
+      const A = network.nodeById.get(pulse.fromId)?.entity;
+      const B = network.nodeById.get(pulse.targetId)?.entity;
+      if (!A || !B) continue;
+
+      const asc = this.ws(A.wx, A.wy, A.wz || 0);
+      const bsc = this.ws(B.wx, B.wy, B.wz || 0);
+
+      const px = asc.x + (bsc.x - asc.x) * pulse.progress;
+      const py = asc.y + (bsc.y - asc.y) * pulse.progress;
+
+      // Trailing glow trail
+      const tailSteps = 8;
+      for (let i = tailSteps; i >= 0; i -= 1) {
+        const trailT = pulse.progress - (i / tailSteps) * 0.18;
+        if (trailT < 0) continue;
+        const tx = asc.x + (bsc.x - asc.x) * trailT;
+        const ty = asc.y + (bsc.y - asc.y) * trailT;
+        const alpha = ((tailSteps - i) / tailSteps) * 0.45;
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = PALETTE.PULSE_CYAN;
+        ctx.beginPath();
+        ctx.arc(tx, ty, 3.5 * scale * (i / tailSteps + 0.4), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Core pulse orb
+      ctx.save();
+      const r = 7 * scale;
+      const grd = ctx.createRadialGradient(px, py, 0, px, py, r * 1.6);
+      grd.addColorStop(0, '#FFFFFF');
+      grd.addColorStop(0.35, PALETTE.PULSE_CYAN);
+      grd.addColorStop(1, 'transparent');
+      ctx.fillStyle = grd;
+      ctx.beginPath();
+      ctx.arc(px, py, r * 1.6, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Bright core
+      ctx.fillStyle = '#FFFFFF';
+      ctx.beginPath();
+      ctx.arc(px, py, r * 0.42, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  // ─── Ripple Rings ────────────────────────────────────────────────────
+
+  drawRipples(ripples) {
+    const ctx = this.ctx;
+    const scale = this.camera.scale;
+
+    for (const r of ripples) {
+      const t = r.age / r.duration;
+      const sc = this.ws(r.wx, r.wy, 0);
+      const curR = r.maxRadius * easeOutCubic(t) * 55 * scale;
+      ctx.save();
+      ctx.globalAlpha = (1 - t) * 0.55;
+      ctx.strokeStyle = r.color || PALETTE.PULSE_CYAN;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.ellipse(sc.x, sc.y, curR * 1.1, curR * 0.52, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
   render() {}
 }
