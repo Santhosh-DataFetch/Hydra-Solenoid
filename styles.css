@@ -822,3 +822,311 @@ kbd {
 }
 
 .quick-sol-btn.emp-locked {
+  border-color: var(--emp-violet);
+  color: #cfb7f7;
+}
+
+/* FULLSCREEN OVERLAYS */
+.screen-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(6, 14, 24, 0.72);
+  backdrop-filter: blur(5px);
+  z-index: 20;
+}
+
+.title-screen {
+  background:
+    radial-gradient(circle at 50% 32%, rgba(22, 123, 131, 0.16), transparent 55%),
+    rgba(6, 14, 24, 0.62);
+}
+
+.title-card,
+.modal-card {
+  width: min(760px, 100%);
+  padding: 26px 30px;
+  background: var(--panel-bg-strong);
+  max-height: calc(100vh - 36px);
+  overflow-y: auto;
+}
+
+.title-classification {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.18em;
+  color: var(--copper-bright);
+  margin-bottom: 6px;
+}
+
+.hero-title {
+  margin: 0 0 10px;
+  font-size: clamp(2rem, 4.2vw, 2.9rem);
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  background: linear-gradient(180deg, #f3fbfc 20%, var(--pulse-cyan) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.hero-subtitle,
+.modal-body {
+  font-size: 0.95rem;
+  line-height: 1.55;
+  color: var(--text-muted);
+  margin: 0 0 18px;
+}
+
+.level-select-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.level-card {
+  text-align: left;
+  padding: 12px 14px;
+  border-radius: 6px;
+  border: 1px solid rgba(184, 109, 66, 0.45);
+  background: rgba(16, 59, 73, 0.25);
+  color: var(--text-primary);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.level-card-wide {
+  grid-column: 1 / -1;
+}
+
+.level-card:hover {
+  border-color: var(--pulse-cyan);
+}
+
+.level-card.selected {
+  border-color: var(--pulse-cyan);
+  background: rgba(22, 123, 131, 0.34);
+  box-shadow: inset 0 0 18px rgba(113, 230, 224, 0.14);
+}
+
+.lvl-tag {
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  letter-spacing: 0.12em;
+  color: var(--copper-bright);
+}
+
+.lvl-title {
+  font-size: 0.94rem;
+  letter-spacing: 0.05em;
+}
+
+.lvl-desc {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+}
+
+.title-cta-row,
+.modal-actions,
+.dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.primary-cta,
+.secondary-cta {
+  padding: 11px 20px;
+  border-radius: 5px;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  cursor: pointer;
+  transition: filter 130ms ease, border-color 130ms ease;
+}
+
+.primary-cta {
+  background: linear-gradient(135deg, var(--delta-teal), #1f9aa3);
+  border: 1px solid var(--pulse-cyan);
+  color: #ffffff;
+}
+
+.primary-cta:hover {
+  filter: brightness(1.12);
+}
+
+.primary-cta.danger-btn {
+  background: linear-gradient(135deg, #8b4726, var(--copper));
+  border-color: var(--warning-amber);
+}
+
+.secondary-cta {
+  background: rgba(16, 59, 73, 0.35);
+  border: 1px solid rgba(184, 109, 66, 0.55);
+  color: var(--text-primary);
+}
+
+.secondary-cta:hover {
+  border-color: var(--pulse-cyan);
+}
+
+.modal-title {
+  margin: 6px 0 10px;
+  font-size: 1.55rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.briefing-bullets {
+  margin: 0 0 20px;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--text-primary);
+  font-size: 0.88rem;
+}
+
+.warning-border { border-color: var(--warning-amber); }
+.cyan-border { border-color: var(--pulse-cyan); }
+.danger-border { border-color: #ff7a66; }
+
+.warning-text,
+.amber-text { color: var(--warning-amber); }
+.cyan-text { color: var(--pulse-cyan); }
+
+.seal-status-box {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  padding: 10px 12px;
+  border-radius: 4px;
+  background: rgba(255, 173, 77, 0.1);
+  border: 1px solid rgba(255, 173, 77, 0.4);
+  margin-bottom: 18px;
+}
+
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.stat-box {
+  padding: 10px 12px;
+  border-radius: 4px;
+  background: rgba(16, 59, 73, 0.28);
+  border: 1px solid rgba(22, 123, 131, 0.35);
+}
+
+.stat-box .stat-label {
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  color: var(--text-muted);
+}
+
+.stat-box .stat-value {
+  font-family: var(--font-mono);
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: var(--pulse-cyan);
+  margin-top: 3px;
+}
+
+/* NATIVE <dialog> MODALS */
+dialog {
+  padding: 0;
+  border: 1px solid var(--copper-bright);
+  border-radius: 8px;
+  background: var(--panel-bg-strong);
+  color: var(--text-primary);
+  max-width: min(680px, calc(100vw - 32px));
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.8);
+}
+
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  background: rgba(4, 10, 18, 0.75);
+  backdrop-filter: blur(4px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+.dialog-frame {
+  padding: 24px 26px;
+}
+
+.controls-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  margin: 14px 0 20px;
+}
+
+.sub-heading {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  letter-spacing: 0.12em;
+  color: var(--pulse-cyan);
+  margin: 0 0 8px;
+}
+
+.keybind-list,
+.rules-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.keybind-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.rules-list strong {
+  color: var(--text-primary);
+}
+
+/* Reduced motion */
+@media (prefers-reduced-motion: no-preference) {
+  .screen-overlay {
+    animation: fade-in 180ms ease-out;
+  }
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (max-width: 1080px) {
+  .hud-top {
+    grid-template-columns: 1fr;
+  }
+  .hud-left,
+  .hud-right {
+    width: 215px;
+    top: 122px;
+  }
+  .level-select-grid,
+  .controls-columns {
+    grid-template-columns: 1fr;
+  }
+}
