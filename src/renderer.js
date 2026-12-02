@@ -958,5 +958,112 @@ export class Renderer {
     ctx.restore();
   }
 
-  render() {}
+  // ─── Decor Props ─────────────────────────────────────────────────────
+
+  drawDecorProps(levelDef) {
+    if (!levelDef.decorProps) return;
+    const ctx = this.ctx;
+    const scale = this.camera.scale;
+    const t = this.wallTime;
+
+    for (const prop of levelDef.decorProps) {
+      const sc = this.ws(prop.wx, prop.wy, 0);
+
+      if (prop.kind === 'tower') {
+        this.drawIsoBox(ctx, sc.x, sc.y, 24 * scale, 14 * scale, 32 * scale,
+          '#1A2D3D', '#10202E', '#152840', 'rgba(184,109,66,0.3)');
+        ctx.save();
+        ctx.fillStyle = `rgba(255,173,77,${0.5 + Math.sin(t * 2.6) * 0.4})`;
+        ctx.beginPath();
+        ctx.arc(sc.x, sc.y - 32 * scale - 8, 3 * scale, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      if (prop.kind === 'valve_console') {
+        this.drawIsoBox(ctx, sc.x, sc.y, 20 * scale, 12 * scale, 14 * scale,
+          '#1E2D3A', '#14212C', '#192838', 'rgba(184,109,66,0.4)');
+        const ledColor = `rgba(113,230,224,${0.6 + Math.sin(t * 1.8) * 0.35})`;
+        ctx.save();
+        ctx.fillStyle = ledColor;
+        ctx.beginPath();
+        ctx.arc(sc.x - 3 * scale, sc.y - 6 * scale, 2 * scale, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = `rgba(255,173,77,${0.55 + Math.sin(t * 2.2 + 1.2) * 0.4})`;
+        ctx.beginPath();
+        ctx.arc(sc.x + 3 * scale, sc.y - 6 * scale, 2 * scale, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      if (prop.kind === 'pier_lamp') {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(184,109,66,0.6)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(sc.x, sc.y);
+        ctx.lineTo(sc.x + 2 * scale, sc.y - 20 * scale);
+        ctx.stroke();
+        const lampAlpha = 0.65 + Math.sin(t * 1.4) * 0.22;
+        const lampG = ctx.createRadialGradient(sc.x + 2 * scale, sc.y - 20 * scale, 0, sc.x + 2 * scale, sc.y - 20 * scale, 14 * scale);
+        lampG.addColorStop(0, `rgba(217,140,95,${lampAlpha})`);
+        lampG.addColorStop(1, 'transparent');
+        ctx.fillStyle = lampG;
+        ctx.globalAlpha = 0.7;
+        ctx.beginPath();
+        ctx.arc(sc.x + 2 * scale, sc.y - 20 * scale, 14 * scale, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      if (prop.kind === 'exit_sluice') {
+        this.drawIsoBox(ctx, sc.x, sc.y + 6 * scale, 32 * scale, 18 * scale, 10 * scale,
+          '#0A2232', '#061827', '#0C2030', 'rgba(113,230,224,0.35)');
+        ctx.save();
+        ctx.strokeStyle = `rgba(113,230,224,${0.3 + Math.sin(t * 1.1) * 0.18})`;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.arc(sc.x, sc.y, 24 * scale, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+  }
+
+  // ─── Full Frame Render ────────────────────────────────────────────────
+
+  render(state) {
+    const ctx = this.ctx;
+    const { cssWidth: W, cssHeight: H } = this.camera;
+    if (!state) return;
+
+    const {
+      levelDef, solenoids, junctions, pinlocks, floodgates,
+      network, pulseSystem, particles, feedback, empController, lastActivatedId,
+    } = state;
+
+    ctx.clearRect(0, 0, W, H);
+
+    this.drawBackground(levelDef);
+    this.drawGroundGrid(levelDef);
+    this.drawCanals(levelDef.edges, network);
+    this.drawSiltedWarningIcons(levelDef.edges, network);
+    this.drawFloodgates(floodgates, network);
+    this.drawDecorProps(levelDef);
+
+    // Depth-sort all entities
+    const renderables = [
+      ...solenoids.map((s) => ({ depth: getDepthKey(s.wx, s.wy, 0), fn: () => this.drawSolenoid(s) })),
+      ...junctions.map((j) => ({ depth: getDepthKey(j.wx, j.wy, 0), fn: () => this.drawJunction(j) })),
+      ...pinlocks.map((p) => ({ depth: getDepthKey(p.wx, p.wy, 0), fn: () => this.drawPinLock(p) })),
+    ];
+    renderables.sort((a, b) => a.depth - b.depth);
+    for (const r of renderables) r.fn();
+
+    this.drawPulses(pulseSystem.getActivePulses(), network);
+    this.drawRipples(pulseSystem.ripples);
+    this.drawParticles(particles);
+    this.drawEmpWave(empController, solenoids, lastActivatedId);
+    this.drawScreenFlash(feedback);
+  }
 }
