@@ -152,4 +152,109 @@ export class Game {
     }
   }
 
+  // ─── Main Update Loop ─────────────────────────────────────────────────
+
+  update(dt) {
+    if (!this.state.is(GAME_STATE.PLAYING)) return;
+    if (dt > 0.1) dt = 0.1;
+
+    this.simTime += dt;
+    this.renderer.simTime = this.simTime;
+    this.renderer.wallTime = this.simTime;
+
+    // Entity updates
+    for (const sol of this.solenoids) sol.update(dt);
+    for (const jn of this.junctions) jn.update(dt);
+    for (const fg of this.floodgates) fg.update(dt);
+    for (const lock of this.pinlocks) lock.update(dt);
+
+    // Refresh floodgate telemetry if any CLEARING gate transitioned to OPEN
+    const gateSig = this._gateSignature();
+    if (gateSig !== this._lastGateSignature) {
+      this._lastGateSignature = gateSig;
+      this.ui.updateFloodgateList(this.floodgates);
+    }
+
+    // EMP update (deterministic callbacks)
+    this.empController.update(dt, this.lastActivatedId, {
+      onWarning: (targetId) => {
+        const name = this.solenoids.find((s) => s.id === targetId)?.shortLabel || 'LAST COIL';
+        this._showTimedBanner(`⚡ EMP WARNING — ${name} targeted unless another coil fires!`, 1400);
+        this.audio.playEmpWarning();
+        this.ui.announce(`EMP warning targeting ${name}.`, true);
+      },
+      onDischarge: (targetId, duration) => {
+        this._onEmpDischarge(targetId, duration);
+      },
+    });
+
+    // Pulse propagation BEFORE timeout checks so boundary arrivals count
+    this.pulseSystem.update(dt, this.simTime, this.network, {
+      onJunctionArrive: (pulse, junction) => {
+        this.audio.playJunction();
+        this.particles.emitBurst(junction.wx, junction.wy, 0, 8, 'spark', '#71E6E0', 0.85);
+      },
+      onPinLockArrive: (pulse, lock) => {
+        this._onPulseAtPinLock(pulse, lock);
+      },
+      onBlocked: (edge, fg) => {
+        if (!this.state.is(GAME_STATE.PLAYING)) return;
+        if (fg.isSilted()) {
+          this._showTimedBanner(`Channel ${edge.from}→${edge.to} is SILTED — route around it.`, 2200);
+        } else if (fg.state === FLOODGATE_STATE.CLEARING) {
+          this._showTimedBanner(`Floodgate ${fg.name} is still clearing — wait a moment.`, 1800);
+        }
+      },
+    });
+
+    // Check pin-lock cadence timeouts
+    if (this.state.is(GAME_STATE.PLAYING)) {
+      for (const lock of this.pinlocks) {
+        const timeoutResult = lock.checkTimeout(this.simTime);
+        if (timeoutResult && timeoutResult.status === 'FAILED') {
+          this._onSequenceFailed(lock);
+          break;
+        }
+      }
+    }
+
+    this.particles.update(dt);
+    this.feedback.update(dt);
+    const shake = this.feedback.getShakeOffset(this.simTime);
+    this.camera.setShake(shake.x, shake.y);
+
+    this._syncHudPanels();
+    this.renderFrame();
+  }
+
+  _syncHudPanels() {
+    const activeLock = this._getActiveLock();
+    const selectedSol = this.solenoids.find((s) => s.id === this.selectedId);
+    const activePulses = this.pulseSystem ? this.pulseSystem.getActivePulses() : [];
+
+    this.ui.updateSolenoidPanel(selectedSol, this.network);
+    this.ui.updateEmpChip(this.empController, this.lastActivatedId, this.solenoids);
+    this.ui.updatePinLockPanel(activeLock, this.simTime);
+    this.ui.updateRhythmTimeline(activeLock, this.simTime, this.solenoids, activePulses, this.network);
+    this.ui.updateSolenoidQuickBar(this.solenoids, this.selectedId);
+    this.ui.updatePulseTransit(activePulses, this.simTime);
+  }
+
+  renderFrame() {
+    if (!this.levelDef || !this.network) return;
+    this.renderer.render({
+      levelDef: this.levelDef,
+      solenoids: this.solenoids,
+      junctions: this.junctions,
+      pinlocks: this.pinlocks,
+      floodgates: this.floodgates,
+      network: this.network,
+      pulseSystem: this.pulseSystem,
+      particles: this.particles,
+      feedback: this.feedback,
+      empController: this.empController,
+      lastActivatedId: this.lastActivatedId,
+    });
+  }
+
 }
