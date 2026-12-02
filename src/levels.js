@@ -1,0 +1,197 @@
+import { FLOODGATE_STATE } from './config.js';
+
+export const LEVELS = [
+  {
+    id: 'level-1',
+    sectorTag: 'SECTOR 01 // GUIDED STARTER',
+    name: 'THE QUIET CONFLUENCE',
+    briefing:
+      'Learn the magnetic pulse conduit system across a calm sector of the braided delta. Fire plungers in rhythm so arriving cyan pulses lock each weir pin inside its cadence window.',
+    briefingBullets: [
+      'Select a solenoid with click or keys [1]–[2], then pulse with Space or click.',
+      'Pulses travel along aqueduct channels—longer channels have longer transit delays.',
+      'The first arriving pulse sets Beat 1. Land subsequent pulses within the timing window.',
+    ],
+    maxSeals: 5,
+    emp: {
+      enabled: false,
+      cycleInterval: 12,
+      warningDuration: 1.2,
+      dischargeDuration: 0.6,
+      lockDuration: 2.5,
+    },
+    solenoids: [
+      { id: 'S1', name: 'NORTH PLUNGER', shortLabel: 'S1', hotkey: '1', wx: 0.8, wy: 1.1, cooldownDuration: 0.45 },
+      { id: 'S2', name: 'SOUTH PLUNGER', shortLabel: 'S2', hotkey: '2', wx: 0.8, wy: 3.7, cooldownDuration: 0.45 },
+    ],
+    junctions: [
+      { id: 'J1', name: 'CENTRAL CONFLUENCE', wx: 2.9, wy: 2.4 },
+    ],
+    pinlocks: [
+      {
+        id: 'P1',
+        name: 'WEIR LOCK ALPHA',
+        wx: 4.9,
+        wy: 1.3,
+        phaseIndex: 0,
+        sequence: [
+          { sourceId: 'S1', offset: 0.0, window: 0.4, perfectWindow: 0.16 },
+          { sourceId: 'S1', offset: 1.1, window: 0.4, perfectWindow: 0.16 },
+        ],
+      },
+      {
+        id: 'P2',
+        name: 'SLUICE LOCK BETA',
+        wx: 4.9,
+        wy: 3.5,
+        phaseIndex: 1,
+        sequence: [
+          { sourceId: 'S1', offset: 0.0, window: 0.4, perfectWindow: 0.16 },
+          { sourceId: 'S2', offset: 1.15, window: 0.4, perfectWindow: 0.16 },
+          { sourceId: 'S1', offset: 2.3, window: 0.4, perfectWindow: 0.16 },
+        ],
+      },
+    ],
+    edges: [
+      { id: 'E_S1_J1', from: 'S1', to: 'J1', delay: 0.6, label: '0.60s' },
+      { id: 'E_S2_J1', from: 'S2', to: 'J1', delay: 0.95, label: '0.95s' },
+      { id: 'E_J1_P1', from: 'J1', to: 'P1', delay: 0.5, label: '0.50s' },
+      { id: 'E_J1_P2', from: 'J1', to: 'P2', delay: 0.55, label: '0.55s' },
+    ],
+    floodgates: [
+      {
+        id: 'FG_L1_ALPHA',
+        name: 'ALPHA INTAKE',
+        edgeId: 'E_J1_P1',
+        state: FLOODGATE_STATE.OPEN,
+        closeOnLockId: 'P1',
+      },
+      {
+        id: 'FG_L1_BETA',
+        name: 'BETA SPILLWAY',
+        edgeId: 'E_J1_P2',
+        state: FLOODGATE_STATE.CLOSED,
+        unlockOnLockId: 'P1',
+      },
+    ],
+    decorProps: [
+      { kind: 'tower', wx: 0.2, wy: 0.1 },
+      { kind: 'valve_console', wx: 2.8, wy: 0.7 },
+      { kind: 'pier_lamp', wx: 5.4, wy: 2.4 },
+      { kind: 'exit_sluice', wx: 5.8, wy: 2.4 },
+    ],
+  },
+];
+
+/**
+ * Validates level data integrity and guarantees at least one valid, unblocked
+ * route exists for every required sequence step in each pin-lock phase.
+ */
+export function validateLevelData(levelDef) {
+  const errors = [];
+  const nodeIds = new Set();
+
+  for (const group of [levelDef.solenoids, levelDef.junctions, levelDef.pinlocks]) {
+    for (const n of group) {
+      if (nodeIds.has(n.id)) errors.push(`Duplicate node ID: ${n.id}`);
+      nodeIds.add(n.id);
+    }
+  }
+
+  const solenoidIds = new Set(levelDef.solenoids.map((s) => s.id));
+  const pinlockIds = new Set(levelDef.pinlocks.map((p) => p.id));
+  const edgeIds = new Set();
+  const pairSet = new Set();
+
+  for (const edge of levelDef.edges) {
+    if (edgeIds.has(edge.id)) errors.push(`Duplicate edge ID: ${edge.id}`);
+    edgeIds.add(edge.id);
+
+    if (!nodeIds.has(edge.from)) errors.push(`Edge ${edge.id} references unknown source ${edge.from}`);
+    if (!nodeIds.has(edge.to)) errors.push(`Edge ${edge.id} references unknown target ${edge.to}`);
+    if (edge.from === edge.to) errors.push(`Self-loop on edge ${edge.id}`);
+
+    const pairKey = `${edge.from}->${edge.to}`;
+    if (pairSet.has(pairKey)) errors.push(`Duplicate connection ${pairKey}`);
+    pairSet.add(pairKey);
+
+    if (typeof edge.delay !== 'number' || edge.delay <= 0) {
+      errors.push(`Invalid propagation delay on edge ${edge.id}`);
+    }
+  }
+
+  for (const fg of levelDef.floodgates || []) {
+    if (!edgeIds.has(fg.edgeId)) errors.push(`Floodgate ${fg.id} references missing edge ${fg.edgeId}`);
+    if (!Object.values(FLOODGATE_STATE).includes(fg.state)) {
+      errors.push(`Floodgate ${fg.id} has invalid state ${fg.state}`);
+    }
+  }
+
+  if (levelDef.pinlocks.length === 0) {
+    errors.push('Level must contain at least one pin-lock target');
+  }
+
+  // Simulate phase-by-phase floodgate states to ensure every sequence step has a valid unblocked path
+  const gateState = new Map();
+  for (const fg of levelDef.floodgates || []) {
+    gateState.set(fg.edgeId, fg.state);
+  }
+
+  const sortedLocks = [...levelDef.pinlocks].sort((a, b) => (a.phaseIndex ?? 0) - (b.phaseIndex ?? 0));
+  for (const lock of sortedLocks) {
+    if (!lock.sequence || lock.sequence.length === 0) {
+      errors.push(`Pin-lock ${lock.id} has an empty sequence`);
+      continue;
+    }
+
+    for (let i = 0; i < lock.sequence.length; i += 1) {
+      const step = lock.sequence[i];
+      if (!solenoidIds.has(step.sourceId)) {
+        errors.push(`Pin-lock ${lock.id} step ${i} references invalid solenoid ${step.sourceId}`);
+      }
+      if (i > 0 && (typeof step.window !== 'number' || step.window <= 0)) {
+        errors.push(`Pin-lock ${lock.id} step ${i} has invalid timing window`);
+      }
+
+      const pathExists = hasOpenPath(levelDef.edges, gateState, step.sourceId, lock.id, pinlockIds);
+      if (!pathExists) {
+        errors.push(`No unblocked path from ${step.sourceId} to ${lock.id} during phase ${lock.phaseIndex}`);
+      }
+    }
+
+    // Advance floodgates triggered on completing this lock
+    for (const fg of levelDef.floodgates || []) {
+      if (fg.unlockOnLockId === lock.id && gateState.get(fg.edgeId) !== FLOODGATE_STATE.SILTED) {
+        gateState.set(fg.edgeId, FLOODGATE_STATE.OPEN);
+      }
+      if (fg.closeOnLockId === lock.id && gateState.get(fg.edgeId) !== FLOODGATE_STATE.SILTED) {
+        gateState.set(fg.edgeId, FLOODGATE_STATE.CLOSED);
+      }
+    }
+  }
+
+  return {
+    valid: errors.length === 0,
+    errors,
+  };
+}
+
+function hasOpenPath(edges, gateState, startId, targetId, pinlockIds) {
+  const visited = new Set([startId]);
+  const queue = [startId];
+  while (queue.length > 0) {
+    const curr = queue.shift();
+    if (curr === targetId) return true;
+    for (const e of edges) {
+      if (e.from !== curr) continue;
+      const st = gateState.get(e.id);
+      if (st && st !== FLOODGATE_STATE.OPEN) continue;
+      if (e.to !== targetId && pinlockIds.has(e.to)) continue;
+      if (!visited.has(e.to)) {
+        visited.add(e.to);
+        queue.push(e.to);
+      }
+    }
+  }
+  return false;
+}
