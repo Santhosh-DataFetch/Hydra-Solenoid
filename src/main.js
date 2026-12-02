@@ -271,3 +271,43 @@ document.addEventListener('keydown', (e) => {
 selectLevelCard(0);
 stateMachine.transition(GAME_STATE.TITLE);
 
+// ─── Game Loop ────────────────────────────────────────────────────────────────
+
+let lastTimestamp = null;
+
+function loop(ts) {
+  if (lastTimestamp === null) lastTimestamp = ts;
+  const dt = Math.min((ts - lastTimestamp) / 1000, 0.1);
+  lastTimestamp = ts;
+
+  renderer.wallTime = ts / 1000;
+
+  if (stateMachine.is(GAME_STATE.PLAYING)) {
+    const keys = inputHandler.flushKeys();
+    game.handleKeyboard(keys);
+    const clicks = inputHandler.flushClicks();
+    game.handleCanvasClick(clicks);
+    game.handleHover(inputHandler.mouseX, inputHandler.mouseY);
+    game.update(dt);
+  } else if (
+    (stateMachine.is(GAME_STATE.PAUSED) ||
+      stateMachine.is(GAME_STATE.SEQUENCE_FAILED) ||
+      stateMachine.is(GAME_STATE.LEVEL_COMPLETE) ||
+      stateMachine.is(GAME_STATE.GAME_OVER)) &&
+    game.network
+  ) {
+    // Discard stale input queued while paused/modal and keep frame drawn cleanly
+    inputHandler.flushKeys();
+    inputHandler.flushClicks();
+    game.renderFrame();
+  } else {
+    inputHandler.flushKeys();
+    inputHandler.flushClicks();
+    renderer.ctx.clearRect(0, 0, camera.cssWidth, camera.cssHeight);
+    renderer.drawBackground(game.levelDef || LEVELS[0]);
+  }
+
+  requestAnimationFrame(loop);
+}
+
+requestAnimationFrame(loop);
