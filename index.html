@@ -148,6 +148,108 @@
         <div class="solenoid-quick-bar" id="solenoid-quick-bar"></div>
       </footer>
 
+      <!-- TITLE SCREEN OVERLAY -->
+      <section class="screen-overlay title-screen" id="screen-title" aria-labelledby="title-heading">
+        <div class="title-backdrop-glow" aria-hidden="true"></div>
+        <div class="title-card panel">
+          <div class="title-classification">HYDRAULIC RESEARCH SECTOR // SPEC G1273</div>
+          <h1 id="title-heading" class="hero-title">HYDRA SOLENOID</h1>
+          <p class="hero-subtitle">
+            Pulse magnetic plungers through braided delta aqueducts. Compensate for canal transit delays,
+            dodge targeted EMP lockouts, and route around silted floodgates to engage the pin-locks in rhythm.
+          </p>
+          <div class="level-select-grid" id="level-select-grid">
+            <button type="button" class="level-card selected" data-level="0" id="btn-select-l1">
+              <span class="lvl-tag">SECTOR 01 // GUIDED</span>
+              <strong class="lvl-title">THE QUIET CONFLUENCE</strong>
+              <span class="lvl-desc">2 Solenoids · 2 Pin-Locks · Cadence &amp; Branch Routing</span>
+            </button>
+            <button type="button" class="level-card" data-level="1" id="btn-select-l2">
+              <span class="lvl-tag">SECTOR 02 // HIGH PRESSURE</span>
+              <strong class="lvl-title">THE BLACKWATER ARRAY</strong>
+              <span class="lvl-desc">4 Solenoids · 3 Pin-Locks · Periodic EMP · Silted Floodgates</span>
+            </button>
+            <button type="button" class="level-card" data-level="2" id="btn-select-l3">
+              <span class="lvl-tag">SECTOR 03 // DETOUR</span>
+              <strong class="lvl-title">THE SILTED WEIR</strong>
+              <span class="lvl-desc">4 Solenoids · 3 Pin-Locks · 9.0s EMP · Split-Confluence Sync</span>
+            </button>
+            <button type="button" class="level-card" data-level="3" id="btn-select-l4">
+              <span class="lvl-tag">SECTOR 04 // LOCKDOWN</span>
+              <strong class="lvl-title">MAGNETIC LOCKDOWN</strong>
+              <span class="lvl-desc">4 Solenoids · 3 Pin-Locks · 7.8s EMP · 4-Junction Cascade</span>
+            </button>
+            <button type="button" class="level-card level-card-wide" data-level="4" id="btn-select-l5">
+              <span class="lvl-tag">SECTOR 05 // FINALE</span>
+              <strong class="lvl-title">THE HYDRA NEXUS</strong>
+              <span class="lvl-desc">5 Solenoids · 4 Pin-Locks · 7.2s EMP · 3 Silted Arteries · 5-Beat Finale</span>
+            </button>
+          </div>
+          <div class="title-cta-row">
+            <button type="button" class="primary-cta" id="btn-start-operation">INITIALIZE CONSOLE</button>
+            <button type="button" class="secondary-cta" id="btn-title-controls">CONTROLS &amp; BRIEFING</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- LEVEL INTRO BRIEFING OVERLAY -->
+      <section class="screen-overlay modal-overlay" id="screen-intro" hidden aria-labelledby="intro-heading">
+        <div class="modal-card panel">
+          <div class="panel-label" id="intro-sector-tag">SECTOR 01 BRIEFING</div>
+          <h1 id="intro-heading" class="modal-title">THE QUIET CONFLUENCE</h1>
+          <p class="modal-body" id="intro-body"></p>
+          <ul class="briefing-bullets" id="intro-bullets"></ul>
+          <div class="modal-actions">
+            <button type="button" class="primary-cta" id="btn-begin-level">ENGAGE WATERWORKS</button>
+            <button type="button" class="secondary-cta" id="btn-intro-back">SECTOR SELECT</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- SEQUENCE FAILED RECOVERY OVERLAY -->
+      <section class="screen-overlay modal-overlay" id="screen-seq-failed" hidden aria-labelledby="seq-failed-heading">
+        <div class="modal-card panel warning-border">
+          <div class="panel-label warning-text">PIN-LOCK DESYNCHRONIZATION</div>
+          <h1 id="seq-failed-heading" class="modal-title">SEQUENCE REJECTED</h1>
+          <p class="modal-body" id="seq-failed-reason"></p>
+          <div class="seal-status-box" id="seq-failed-seals"></div>
+          <div class="modal-actions">
+            <button type="button" class="primary-cta" id="btn-retry-lock">RE-ARM PIN-LOCK</button>
+            <button type="button" class="secondary-cta" id="btn-seq-restart">RESTART SECTOR</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- LEVEL COMPLETE OVERLAY -->
+      <section class="screen-overlay modal-overlay" id="screen-complete" hidden aria-labelledby="complete-heading">
+        <div class="modal-card panel cyan-border">
+          <div class="panel-label cyan-text">AQUEDUCT CONFLUENCE STABILIZED</div>
+          <h1 id="complete-heading" class="modal-title">SECTOR COMPLETE</h1>
+          <p class="modal-body" id="complete-summary"></p>
+          <div class="stats-grid" id="complete-stats"></div>
+          <div class="modal-actions">
+            <button type="button" class="primary-cta" id="btn-next-level">PROCEED TO SECTOR 02</button>
+            <button type="button" class="secondary-cta" id="btn-replay-level">REPLAY SECTOR</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- GAME OVER OVERLAY -->
+      <section class="screen-overlay modal-overlay" id="screen-gameover" hidden aria-labelledby="gameover-heading">
+        <div class="modal-card panel danger-border">
+          <div class="panel-label amber-text">HYDRAULIC CONTAINMENT BREACH</div>
+          <h1 id="gameover-heading" class="modal-title">ARRAY COLLAPSED</h1>
+          <p class="modal-body" id="gameover-reason">All hydraulic seals ruptured under desynchronized pressure.</p>
+          <div class="modal-actions">
+            <button type="button" class="primary-cta" id="btn-gameover-retry">INSTANT RESTART</button>
+            <button type="button" class="secondary-cta" id="btn-gameover-title">RETURN TO TITLE</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- FINAL GAME COMPLETE OVERLAY -->
+      <section class="screen-overlay modal-overlay" id="screen-victory" hidden aria-labelledby="victory-heading">
+        <div class="modal-card panel cyan-border">
     </main>
   </div>
 </body>
