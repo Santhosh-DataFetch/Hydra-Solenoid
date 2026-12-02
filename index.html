@@ -250,7 +250,82 @@
       <!-- FINAL GAME COMPLETE OVERLAY -->
       <section class="screen-overlay modal-overlay" id="screen-victory" hidden aria-labelledby="victory-heading">
         <div class="modal-card panel cyan-border">
+          <div class="panel-label cyan-text">ALL DELTA LOCKS ENGAGED</div>
+          <h1 id="victory-heading" class="modal-title">BLACKWATER NETWORK RESTORED</h1>
+          <p class="modal-body">
+            Both aqueduct sectors are synchronized. Magnetic pulses flow cleanly across the braided delta,
+            and the main sluice array is online.
+          </p>
+          <div class="stats-grid" id="victory-stats"></div>
+          <div class="modal-actions">
+            <button type="button" class="primary-cta" id="btn-victory-replay">REPLAY FROM SECTOR 01</button>
+            <button type="button" class="secondary-cta" id="btn-victory-title">SECTOR SELECT</button>
+          </div>
+        </div>
+      </section>
     </main>
+
+    <!-- NATIVE MODAL DIALOGS -->
+    <dialog id="dialog-pause" aria-labelledby="pause-title">
+      <div class="dialog-frame">
+        <div class="panel-label">SIMULATION SUSPENDED</div>
+        <h1 id="pause-title" class="modal-title">SYSTEM PAUSED</h1>
+        <p class="modal-body">Pulse queues, rhythm cadence clocks, and EMP timers are frozen.</p>
+        <form method="dialog" class="dialog-actions">
+          <button value="resume" class="primary-cta" autofocus>RESUME</button>
+          <button value="controls" class="secondary-cta">CONTROLS</button>
+          <button value="restart" class="secondary-cta">RESTART SECTOR</button>
+          <button value="title" class="secondary-cta">TITLE SCREEN</button>
+        </form>
+      </div>
+    </dialog>
+
+    <dialog id="dialog-controls" aria-labelledby="controls-title" closedby="any">
+      <div class="dialog-frame">
+        <div class="panel-label">OPERATOR MANUAL // G1273</div>
+        <h1 id="controls-title" class="modal-title">CONTROLS &amp; SYSTEMS</h1>
+        <div class="controls-columns">
+          <div>
+            <h2 class="sub-heading">INPUT BINDINGS</h2>
+            <ul class="keybind-list">
+              <li><kbd>Click Node</kbd> <span>Select solenoid (click again to pulse)</span></li>
+              <li><kbd>1</kbd> – <kbd>5</kbd> <span>Select solenoid 1–5</span></li>
+              <li><kbd>Space</kbd> <span>Activate selected solenoid</span></li>
+              <li><kbd>Tab</kbd> <span>Cycle available solenoids</span></li>
+              <li><kbd>Enter</kbd> <span>Confirm highlighted UI action</span></li>
+              <li><kbd>R</kbd> <span>Open restart confirmation</span></li>
+              <li><kbd>Esc</kbd> <span>Pause / close panel</span></li>
+            </ul>
+          </div>
+          <div>
+            <h2 class="sub-heading">TACTICAL RULES</h2>
+            <ul class="rules-list">
+              <li><strong>Rhythm Anchor:</strong> The first matching pulse locks Beat 1. Subsequent pulses must arrive inside each beat's timing window.</li>
+              <li><strong>Canal Delays:</strong> Longer canals take longer to deliver pulses—fire slow routes earlier!</li>
+              <li><strong>EMP Pulse:</strong> Temporarily locks <em>only the most recently used solenoid</em>. Other coils stay operational.</li>
+              <li><strong>Silted Floodgates:</strong> Brown sediment gates permanently block that channel—use alternate branches.</li>
+            </ul>
+          </div>
+        </div>
+        <form method="dialog" class="dialog-actions">
+          <button value="close" class="primary-cta" autofocus>CLOSE MANUAL</button>
+        </form>
+      </div>
+    </dialog>
+
+    <dialog id="dialog-restart" aria-labelledby="restart-title">
+      <div class="dialog-frame">
+        <div class="panel-label warning-text">CONFIRMATION REQUIRED</div>
+        <h1 id="restart-title" class="modal-title">RESTART CURRENT SECTOR?</h1>
+        <p class="modal-body">All engaged pin-locks, active pulses, and timing progress in this sector will reset.</p>
+        <form method="dialog" class="dialog-actions">
+          <button value="cancel" class="secondary-cta" autofocus>CANCEL</button>
+          <button value="confirm" class="primary-cta danger-btn">RESTART SECTOR</button>
+        </form>
+      </div>
+    </dialog>
   </div>
+
+  <script type="module" src="src/main.js"></script>
 </body>
 </html>
