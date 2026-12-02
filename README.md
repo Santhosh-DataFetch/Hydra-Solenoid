@@ -67,3 +67,119 @@
 
 ---
 
+## ⚙️ Simulation & Systems Architecture
+
+All simulation clocks run on deterministic simulation time (`simTime`), decoupled from frame rate (`dt` clamped at `0.1s`) with deterministic arrival ordering by `(arrivalTime, eventId)`.
+
+```mermaid
+flowchart LR
+    Input["InputHandler (Mouse / Keys 1-5, Space, Tab, Esc)"] --> Game["Game Orchestrator"]
+    Game --> Solenoid["Solenoid Coils (Cooldown & EMP Lock)"]
+    Solenoid -->|dispatchFromSolenoid| Pulse["PulseSystem Event Queue"]
+    Network["CanalNetwork & Floodgates (OPEN / CLOSED / SILTED / CLEARING)"] --> Pulse
+    Pulse -->|preserves sourceId| Junction["ConfluenceJunctions"]
+    Junction --> Pulse
+    Pulse -->|arrivalTime <= simTime| PinLock["PinLock Sequence Evaluator (Anchor + Window Check)"]
+    EMP["EmpController (IDLE -> WARNING -> DISCHARGE -> RECOVERY)"] -->|locks lastActivatedId only| Solenoid
+    Game --> Renderer["Renderer (2:1 Isometric Canvas 2D)"]
+    Game --> UI["UIController (HUD + Live Rhythm Timeline)"]
+    Game --> Audio["SoundEngine (Web Audio API)"]
+```
+
+### Key Engineering Guarantees
+- **Exact 2:1 Isometric Projection (`128 × 64`)**: `worldToIso()` and `isoToWorld()` cleanly separate logical grid coordinates from responsive DPR-scaled canvas pixels, while `IsometricCamera` auto-frames the entire board inside the HUD margins.
+- **Source Identity Preservation**: Pulses retain their originating solenoid `sourceId` and `originTime` through multi-junction hops, with `routeHistory` cycle prevention and `processedPulseIds` de-duplication on every `PinLock`.
+- **Targeted EMP Semantics**: `EmpController` tracks `lastActivatedSolenoidId` and locks **only that single switch** upon discharge while displaying an in-world warning reticle and countdown ring; all remaining switches stay operable.
+- **Build-Time & Runtime Level Validation**: `validateLevelData()` simulates every lock phase's floodgate transitions and BFS-verifies that at least one unblocked route exists for every required sequence beat.
+- **Accessible Native Modals**: Pause, Controls, and Restart prompts use native `<dialog>.showModal()` with `overscroll-behavior: contain`, `aria-live` status regions, and `prefers-reduced-motion` support.
+
+---
+
+## 🎨 Delta Noir Art Direction & Palette
+
+100% original procedural Canvas 2D illustration—zero pixel art, zero external bitmap packs, and zero flat placeholder blocks.
+
+| Swatch | Token | Hex | Role |
+| :---: | :--- | :--- | :--- |
+| 🟦 | `ABYSS_NAVY` | `#091522` | Deep architectural sky, HUD backdrops, recessed basins |
+| 🌊 | `DEEP_WATER` | `#103B49` | Flooded canal bodies & sluice chambers |
+| 💠 | `DELTA_TEAL` | `#167B83` | Flowing aqueduct sheen & confluence housings |
+| ⚡ | `PULSE_CYAN` | `#71E6E0` | Magnetic pulse cores, ripple rings, engaged lock glyphs |
+| 🟠 | `COPPER` | `#B86D42` | Oxidized solenoid coil windings, panel trim, mechanical latches |
+| 🟨 | `WARNING_AMBER` | `#FFAD4D` | Cooldown indicators, EMP warnings, desync alerts |
+| 🟣 | `EMP_VIOLET` | `#9A75D4` | Targeted EMP reticles, discharge waves, switch lockouts |
+| 🟤 | `SILT_BROWN` | `#66513C` | Permanently obstructed sediment-choked floodgates |
+
+---
+
+## 🔊 Procedural Audio Synthesis
+
+[`SoundEngine`](src/audio.js) synthesizes all audio live via the **Web Audio API** without external `.mp3`/`.wav` downloads:
+- **Ambient Waterworks Bed**: Bandpass-filtered procedural pink/brown noise river rush layered over a subtle `55 Hz` facility transformer hum.
+- **Tactile Cues**: Distinct synthesized envelopes for solenoid plunger strikes, confluence vane chimes, `PERFECT` vs `EARLY`/`LATE` pin catches, lock-engagement chords, EMP warning chirps, EMP bass discharges, blocked-route thuds, and sector victory/breach fanfares.
+
+---
+
+## 🚀 Quick Start & Local Serving
+
+Because the project uses native browser ES modules (`<script type="module">`), serve it over HTTP rather than opening `index.html` directly via `file://`:
+
+```bash
+git clone https://github.com/Santhosh-DataFetch/Hydra-Solenoid.git
+cd Hydra-Solenoid
+python3 -m http.server 8080
+```
+
+Then open **`http://localhost:8080/`** in Chromium, Chrome, Firefox, or Edge.
+
+---
+
+## 🧪 Verification & Automated Tests
+
+Run the deterministic simulation and level-validation suite across all 5 levels:
+
+```bash
+node tests/verify_simulation.mjs
+```
+
+This verifies:
+1. Isometric projection round-trip precision (`worldToIso` ⇄ `isoToWorld`).
+2. Graph integrity and phase-by-phase path solvability via `validateLevelData()` for **Levels 1–5**.
+3. Full end-to-end deterministic playthrough simulations for **all 5 sectors** (`level-1` through `level-5`).
+4. Selective EMP targeting (confirming only `lastActivatedSolenoidId` locks while other coils remain active).
+5. Silted floodgate blockage and wrong-source sequence rejection.
+
+---
+
+## 📁 Repository Structure
+
+```text
+Hydra-Solenoid/
+├── index.html                  # Tactical HUD layout, 5-sector selector, screens, & native <dialog>s
+├── styles.css                  # Delta Noir UI theme, rhythm timeline styling, & responsive layout
+├── README.md                   # Project manual, architecture, sector guide, & verification docs
+├── ASSET_CREDITS.md            # Procedural artwork & audio attribution
+├── tests/
+│   └── verify_simulation.mjs   # Node ES-module verification suite covering Levels 1–5
+└── src/
+    ├── main.js                 # Bootstrap, ResizeObserver, dialog lifecycle, & RAF loop
+    ├── game.js                 # Central Game orchestrator, state transitions, & input dispatch
+    ├── config.js               # Palette tokens, 2:1 iso metrics, EMP/floodgate enums, timing defaults
+    ├── state.js                # Finite StateMachine (BOOT, TITLE, INTRO, PLAYING, PAUSED, etc.)
+    ├── isometric.js            # 2:1 isometric projection math & painter depth keys
+    ├── camera.js               # HUD-aware IsometricCamera with DPR scaling & screen shake
+    ├── levels.js               # Sectors 01–05 definitions & validateLevelData() solver check
+    ├── network.js              # Directed CanalNetwork graph & open-route DFS query engine
+    ├── pulse.js                # Deterministic PulseSystem event queue & junction propagation
+    ├── emp.js                  # Periodic EmpController targeting last-activated switch
+    ├── solenoid.js             # Solenoid entity (cooldown, EMP lockout, coil/plunger animation)
+    ├── junction.js             # ConfluenceJunction entity (rotating turbine vanes & glow)
+    ├── floodgate.js            # Floodgate entity (OPEN, CLOSED, SILTED, CLEARING states)
+    ├── pinlock.js              # PinLock cadence anchor, tolerance window, & duplicate-pulse guard
+    ├── particles.js            # Pre-allocated ParticlePool (capacity 260)
+    ├── animation.js            # Easing helpers & ScreenFeedback (shake/flash + reduced motion)
+    ├── renderer.js             # Full procedural Canvas 2D Delta Noir diorama renderer
+    ├── input.js                # Debounced keyboard & DPR-accurate canvas pointer hit-testing
+    ├── ui.js                   # HUD updates, sequence pills, & live rhythm timeline arrival dots
+    └── audio.js                # Procedural Web Audio synthesizer & ambient delta soundbed
+```
