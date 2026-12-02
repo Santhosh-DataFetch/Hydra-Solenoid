@@ -437,5 +437,111 @@ export class UIController {
     }, 1200);
   }
 
+  updateSolenoidQuickBar(solenoids, selectedId) {
+    if (!this.solenoidQuickBar) return;
+
+    // Build buttons only when solenoid layout changes so clicks & focus remain rock-solid
+    const key = solenoids.map((s) => s.id).join(',');
+    if (this._quickBarKey !== key) {
+      this._quickBarKey = key;
+      this._quickBarButtons = new Map();
+      this.solenoidQuickBar.innerHTML = '';
+      for (const sol of solenoids) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'quick-sol-btn';
+        btn.dataset.solId = sol.id;
+        btn.setAttribute('aria-label', `Select ${sol.name}, hotkey ${sol.hotkey}`);
+
+        const leftGroup = document.createElement('span');
+        leftGroup.innerHTML = `<strong>[${sol.hotkey}]</strong> ${sol.shortLabel}`;
+
+        const rightGroup = document.createElement('span');
+        btn.appendChild(leftGroup);
+        btn.appendChild(rightGroup);
+        this.solenoidQuickBar.appendChild(btn);
+        this._quickBarButtons.set(sol.id, { btn, rightGroup });
+      }
+    }
+
+    for (const sol of solenoids) {
+      const entry = this._quickBarButtons.get(sol.id);
+      if (!entry) continue;
+      const { btn, rightGroup } = entry;
+      const nextClass = `quick-sol-btn${sol.id === selectedId ? ' selected' : ''}${sol.empLockRemaining > 0 ? ' emp-locked' : ''}`;
+      if (btn.className !== nextClass) btn.className = nextClass;
+
+      let statusTxt = 'READY';
+      let color = '#71e6e0';
+      if (sol.empLockRemaining > 0) {
+        statusTxt = `EMP ${sol.empLockRemaining.toFixed(1)}s`;
+        color = '#cfb7f7';
+      } else if (sol.cooldownRemaining > 0) {
+        statusTxt = `CD ${sol.cooldownRemaining.toFixed(2)}s`;
+        color = '#ffad4d';
+      }
+      if (rightGroup.textContent !== statusTxt) rightGroup.textContent = statusTxt;
+      if (rightGroup.style.color !== color) rightGroup.style.color = color;
+    }
+  }
+
+  populateIntroScreen(levelDef) {
+    const tagEl = document.getElementById('intro-sector-tag');
+    const headingEl = document.getElementById('intro-heading');
+    const bodyEl = document.getElementById('intro-body');
+    const bulletsEl = document.getElementById('intro-bullets');
+
+    if (tagEl) tagEl.textContent = levelDef.sectorTag || levelDef.name;
+    if (headingEl) headingEl.textContent = levelDef.name;
+    if (bodyEl) bodyEl.textContent = levelDef.briefing;
+    if (bulletsEl) {
+      bulletsEl.innerHTML = '';
+      for (const b of levelDef.briefingBullets || []) {
+        const li = document.createElement('li');
+        li.textContent = b;
+        bulletsEl.appendChild(li);
+      }
+    }
+  }
+
+  populateCompleteScreen(levelDef, stats, hasNext, nextLevelNumber = 2) {
+    const summaryEl = document.getElementById('complete-summary');
+    const statsEl = document.getElementById('complete-stats');
+    const nextBtn = document.getElementById('btn-next-level');
+
+    if (summaryEl) summaryEl.textContent = `${levelDef.name} cleared. All aqueduct pin-locks have engaged.`;
+    if (statsEl) this._renderStatGrid(statsEl, stats);
+    if (nextBtn) {
+      nextBtn.hidden = false;
+      nextBtn.textContent = hasNext ? `PROCEED TO SECTOR 0${nextLevelNumber}` : 'FINAL OPERATION DEBRIEF';
+    }
+  }
+
+  populateVictoryScreen(stats) {
+    const statsEl = document.getElementById('victory-stats');
+    if (statsEl) this._renderStatGrid(statsEl, stats);
+  }
+
+  populateSeqFailedScreen(reason, sealsRemaining, maxSeals) {
+    const reasonEl = document.getElementById('seq-failed-reason');
+    const sealsEl = document.getElementById('seq-failed-seals');
+    if (reasonEl) reasonEl.textContent = reason;
+    if (sealsEl) {
+      sealsEl.textContent = `Hydraulic seals remaining: ${sealsRemaining} / ${maxSeals}`;
+    }
+  }
+
+  _renderStatGrid(el, stats) {
+    el.innerHTML = '';
+    for (const [label, value] of Object.entries(stats)) {
+      const box = document.createElement('div');
+      box.className = 'stat-box';
+      box.innerHTML = `<div class="stat-label">${label}</div><div class="stat-value">${value}</div>`;
+      el.appendChild(box);
+    }
+  }
 }
-function clamp01(v) { return Math.max(0, Math.min(1, v)); }
+
+function clamp01(v) {
+  return Math.max(0, Math.min(1, v));
+}
