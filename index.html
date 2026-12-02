@@ -75,6 +75,79 @@
         <span id="context-banner-text">Click North Plunger or press [1] to select it.</span>
       </div>
 
+      <!-- LEFT SIDE PANEL: SOLENOID INSPECTOR & FLOODGATE STATUS -->
+      <aside class="hud-left" id="hud-left" hidden>
+        <section class="panel inspector-card" aria-labelledby="solenoid-panel-heading">
+          <div class="panel-header-row">
+            <h2 id="solenoid-panel-heading" class="panel-label">SOLENOID CONTROL</h2>
+            <span class="hotkey-pill" id="solenoid-hotkey-badge">[1]</span>
+          </div>
+          <div class="solenoid-title" id="solenoid-name">NORTH PLUNGER</div>
+          <div class="status-row">
+            <span class="status-badge" id="solenoid-status">READY</span>
+            <span class="cooldown-text" id="solenoid-timers">COIL CHARGED</span>
+          </div>
+          <div class="detail-list">
+            <div class="detail-item">
+              <span class="detail-key">CHANNELS</span>
+              <span class="detail-val" id="solenoid-channels">J1 (0.60s)</span>
+            </div>
+            <div class="detail-item">
+              <span class="detail-key">EST. TO TARGET</span>
+              <span class="detail-val" id="solenoid-eta">1.10s</span>
+            </div>
+          </div>
+          <button type="button" class="action-trigger-btn" id="btn-activate-solenoid">
+            <span>PULSE SOLENOID</span>
+            <kbd>SPACE</kbd>
+          </button>
+        </section>
+
+        <section class="panel floodgate-card" aria-labelledby="floodgate-panel-heading">
+          <h2 id="floodgate-panel-heading" class="panel-label">FLOODGATE TELEMETRY</h2>
+          <ul class="floodgate-list" id="floodgate-list"></ul>
+        </section>
+      </aside>
+
+      <!-- RIGHT SIDE PANEL: PIN-LOCK TARGET & IN-FLIGHT PULSES -->
+      <aside class="hud-right" id="hud-right" hidden>
+        <section class="panel pinlock-card" aria-labelledby="pinlock-panel-heading">
+          <div class="panel-header-row">
+            <h2 id="pinlock-panel-heading" class="panel-label">ACTIVE PIN-LOCK</h2>
+            <span class="lock-state-tag" id="pinlock-state-tag">ARMED</span>
+          </div>
+          <div class="pinlock-title" id="pinlock-name">WEIR LOCK ALPHA</div>
+          <div class="pinlock-sequence-row" id="pinlock-sequence-pills"></div>
+          <div class="pinlock-feedback" id="pinlock-feedback">
+            Await pulse 1 to lock cadence anchor.
+          </div>
+        </section>
+
+        <section class="panel pulses-card" aria-labelledby="pulses-panel-heading">
+          <h2 id="pulses-panel-heading" class="panel-label">CANAL TRANSIT</h2>
+          <ul class="pulse-transit-list" id="pulse-transit-list">
+            <li class="empty-transit">No pulses in canal</li>
+          </ul>
+        </section>
+      </aside>
+
+      <!-- BOTTOM RHYTHM TIMELINE BAR -->
+      <footer class="hud-bottom panel" id="hud-bottom" hidden>
+        <div class="timeline-header">
+          <div class="timeline-title-group">
+            <span class="panel-label">RHYTHM CADENCE TIMELINE</span>
+            <span class="timeline-hint" id="timeline-hint">Preview: Match arrival beat markers within tolerance window</span>
+          </div>
+          <div class="timing-judgment" id="timing-judgment" aria-live="polite"></div>
+        </div>
+        <div class="rhythm-track-wrap">
+          <div class="rhythm-track" id="rhythm-track">
+            <div class="rhythm-playhead" id="rhythm-playhead"></div>
+          </div>
+        </div>
+        <div class="solenoid-quick-bar" id="solenoid-quick-bar"></div>
+      </footer>
+
     </main>
   </div>
 </body>
