@@ -1,0 +1,50 @@
+export const PALETTE = Object.freeze({
+  ABYSS_NAVY: '#091522',
+  DEEP_WATER: '#103B49',
+  DELTA_TEAL: '#167B83',
+  PULSE_CYAN: '#71E6E0',
+  COPPER: '#B86D42',
+  COPPER_DARK: '#6B3D24',
+  COPPER_LIGHT: '#DF9468',
+  BRASS: '#C79B52',
+  WARNING_AMBER: '#FFAD4D',
+  EMP_VIOLET: '#9A75D4',
+  EMP_CORE: '#E4D5FF',
+  SILT_BROWN: '#66513C',
+  SILT_LIGHT: '#8B7055',
+  STONE_DARK: '#15222E',
+  STONE_MID: '#213444',
+  STONE_LIGHT: '#334C5E',
+  FOAM: '#B6F5F0',
+});
+
+export const ISO_METRICS = Object.freeze({
+  TILE_WIDTH: 128,
+  TILE_HEIGHT: 64,
+  HALF_W: 64,
+  HALF_H: 32,
+});
+
+export const FLOODGATE_STATE = Object.freeze({
+  OPEN: 'OPEN',
+  CLOSED: 'CLOSED',
+  SILTED: 'SILTED',
+  CLEARING: 'CLEARING',
+});
+
+export const EMP_PHASE = Object.freeze({
+  IDLE: 'IDLE',
+  WARNING: 'WARNING',
+  DISCHARGE: 'DISCHARGE',
+  RECOVERY: 'RECOVERY',
+});
+
+export const TIMING_DEFAULTS = Object.freeze({
+  SOLENOID_COOLDOWN: 0.5,
+  PERFECT_WINDOW: 0.16,
+  CLEARING_DURATION: 0.75,
+  TIMELINE_SPAN: 4.5,
+  MAX_DT: 0.05,
+});
+
+export const PARTICLE_POOL_SIZE = 260;
