@@ -245,4 +245,197 @@ export class UIController {
     }
   }
 
+  updatePinLockPanel(activeLock, simTime) {
+    if (!activeLock) {
+      if (this.pinlockNameEl) this.pinlockNameEl.textContent = '—';
+      return;
+    }
+
+    if (this.pinlockNameEl) this.pinlockNameEl.textContent = activeLock.name;
+
+    const stateMap = {
+      [PINLOCK_STATE.ARMED]: 'ARMED',
+      [PINLOCK_STATE.IN_PROGRESS]: 'CADENCE ACTIVE',
+      [PINLOCK_STATE.ENGAGED]: 'ENGAGED ✓',
+      [PINLOCK_STATE.FAILED]: 'FAILED',
+      [PINLOCK_STATE.SEALED]: 'SEALED',
+    };
+    if (this.pinlockStateTag) this.pinlockStateTag.textContent = stateMap[activeLock.state] || activeLock.state;
+
+    // Sequence pills
+    if (this.pinlockSeqPills) {
+      this.pinlockSeqPills.innerHTML = '';
+      for (let i = 0; i < activeLock.sequence.length; i += 1) {
+        const step = activeLock.sequence[i];
+        const pill = document.createElement('span');
+        const done = i < activeLock.completedSteps.length;
+        const isNext = i === activeLock.completedSteps.length;
+        const failed = activeLock.state === PINLOCK_STATE.FAILED && i === activeLock.completedSteps.length;
+
+        pill.className = `seq-pill${done ? ' locked' : ''}${isNext ? ' next' : ''}${failed ? ' failed' : ''}`;
+        pill.textContent = step.sourceId;
+
+        const small = document.createElement('small');
+        small.textContent = i === 0 ? 'ANCHOR' : `+${step.offset.toFixed(2)}s`;
+        pill.appendChild(small);
+        this.pinlockSeqPills.appendChild(pill);
+      }
+    }
+
+    // Feedback
+    if (this.pinlockFeedbackEl) {
+      if (activeLock.state === PINLOCK_STATE.FAILED) {
+        this.pinlockFeedbackEl.textContent = activeLock.failureReason;
+        this.pinlockFeedbackEl.className = 'pinlock-feedback warn';
+      } else if (activeLock.state === PINLOCK_STATE.ENGAGED) {
+        this.pinlockFeedbackEl.textContent = 'ALL PINS ENGAGED — LOCK SECURED';
+        this.pinlockFeedbackEl.className = 'pinlock-feedback ok';
+      } else if (activeLock.state === PINLOCK_STATE.IN_PROGRESS && activeLock.anchorTime !== null) {
+        const next = activeLock.getNextStep();
+        if (next) {
+          const eta = (activeLock.anchorTime + next.offset) - simTime;
+          this.pinlockFeedbackEl.textContent = `Beat ${activeLock.completedSteps.length + 1} ETA: ${Math.abs(eta).toFixed(2)}s${eta < 0 ? ' PAST — pulse now' : ' — prepare pulse'}`;
+          this.pinlockFeedbackEl.className = eta < -next.window ? 'pinlock-feedback warn' : 'pinlock-feedback';
+        }
+      } else if (activeLock.state === PINLOCK_STATE.SEALED) {
+        this.pinlockFeedbackEl.textContent = 'Complete previous lock first.';
+        this.pinlockFeedbackEl.className = 'pinlock-feedback';
+      } else {
+        this.pinlockFeedbackEl.textContent = `Pulse ${activeLock.sequence[0]?.sourceId} to anchor cadence Beat 1.`;
+        this.pinlockFeedbackEl.className = 'pinlock-feedback';
+      }
+    }
+  }
+
+  updatePulseTransit(pulses, simTime = 0) {
+    if (!this.pulseTransitList) return;
+    this.pulseTransitList.innerHTML = '';
+    const active = pulses.filter((p) => p.state === 'TRAVELING');
+    if (active.length === 0) {
+      const li = document.createElement('li');
+      li.className = 'empty-transit';
+      li.textContent = 'No pulses in canal';
+      this.pulseTransitList.appendChild(li);
+      return;
+    }
+    for (const p of active) {
+      const li = document.createElement('li');
+      li.className = 'transit-item';
+      const rem = Math.max(0, p.arrivalTime - simTime);
+      li.innerHTML = `
+        <span>${p.sourceId} → ${p.targetId}</span>
+        <span style="color:#71E6E0">${rem.toFixed(2)}s</span>
+      `;
+      this.pulseTransitList.appendChild(li);
+    }
+  }
+
+  updateRhythmTimeline(activeLock, simTime, solenoids, pulses = [], network = null) {
+    if (!this.rhythmTrack) return;
+
+    // Clear old dynamic markers (preserve playhead)
+    for (const el of this._beatMarkerEls) {
+      el.remove();
+    }
+    this._beatMarkerEls = [];
+
+    if (!activeLock || activeLock.state === PINLOCK_STATE.ENGAGED ||
+        activeLock.state === PINLOCK_STATE.SEALED) {
+      if (this.rhythmPlayhead) this.rhythmPlayhead.className = 'rhythm-playhead';
+      return;
+    }
+
+    const span = TIMING_DEFAULTS.TIMELINE_SPAN;
+    const anchor = activeLock.anchorTime;
+    const now = simTime;
+    const startTime = anchor !== null ? anchor : now;
+
+    // Playhead position
+    if (anchor !== null) {
+      const playheadT = clamp01((now - startTime) / span);
+      if (this.rhythmPlayhead) {
+        this.rhythmPlayhead.style.left = `${playheadT * 100}%`;
+        this.rhythmPlayhead.className = 'rhythm-playhead live';
+      }
+    } else if (this.rhythmPlayhead) {
+      this.rhythmPlayhead.style.left = '6%';
+      this.rhythmPlayhead.className = 'rhythm-playhead';
+    }
+
+    const anchorPctOffset = anchor === null ? 0.06 : 0;
+
+    // Beat markers
+    for (let i = 0; i < activeLock.sequence.length; i += 1) {
+      const step = activeLock.sequence[i];
+      const beatTime = startTime + (i === 0 ? 0 : step.offset);
+      const done = i < activeLock.completedSteps.length;
+      const pct = clamp01(anchorPctOffset + (beatTime - startTime) / span) * 100;
+
+      // Timing window zone
+      const halfWindow = (step.window / span) * 100;
+      const zone = document.createElement('div');
+      zone.className = `rhythm-window-zone${i === activeLock.completedSteps.length ? ' active-target' : ''}`;
+      zone.style.left = `${Math.max(0, pct - halfWindow)}%`;
+      zone.style.width = `${halfWindow * 2}%`;
+      this.rhythmTrack.appendChild(zone);
+      this._beatMarkerEls.push(zone);
+
+      // Beat marker bar
+      const marker = document.createElement('div');
+      marker.className = `rhythm-beat-marker${done ? ' done' : ''}`;
+      marker.style.left = `${pct}%`;
+      this.rhythmTrack.appendChild(marker);
+      this._beatMarkerEls.push(marker);
+
+      // Label
+      const label = document.createElement('div');
+      label.className = 'rhythm-beat-label';
+      label.style.left = `${pct}%`;
+      label.style.top = '4px';
+      label.textContent = `${step.sourceId} ${i === 0 ? '(A)' : `+${step.offset.toFixed(2)}s`}`;
+      this.rhythmTrack.appendChild(label);
+      this._beatMarkerEls.push(label);
+    }
+
+    // Predicted arrival indicators for pulses currently in transit
+    if (pulses && pulses.length > 0 && network) {
+      const routesBySource = new Map();
+      for (const sol of solenoids) {
+        const routes = network.computeOpenRoutesFrom(sol.id).filter((r) => r.targetId === activeLock.id);
+        if (routes.length > 0) {
+          routesBySource.set(sol.id, Math.min(...routes.map((r) => r.totalDelay)));
+        }
+      }
+
+      for (const p of pulses) {
+        if (p.state !== 'TRAVELING') continue;
+        const fullDelay = routesBySource.get(p.sourceId);
+        if (fullDelay === undefined) continue;
+        const estArrival = p.originTime + fullDelay;
+        if (estArrival < now - 0.1) continue;
+        const pct = clamp01(anchorPctOffset + (estArrival - startTime) / span) * 100;
+        const dot = document.createElement('div');
+        dot.className = 'rhythm-pulse-dot';
+        dot.style.left = `${pct}%`;
+        dot.title = `${p.sourceId} ETA ${Math.max(0, estArrival - now).toFixed(2)}s`;
+        this.rhythmTrack.appendChild(dot);
+        this._beatMarkerEls.push(dot);
+      }
+    }
+  }
+
+  showTimingJudgment(text, kind = 'perfect') {
+    if (!this.timingJudgment) return;
+    this.timingJudgment.textContent = text;
+    this.timingJudgment.className = `timing-judgment ${kind}`;
+    clearTimeout(this._timingTimeout);
+    this._timingTimeout = setTimeout(() => {
+      if (this.timingJudgment) {
+        this.timingJudgment.textContent = '';
+        this.timingJudgment.className = 'timing-judgment';
+      }
+    }, 1200);
+  }
+
 }
+function clamp01(v) { return Math.max(0, Math.min(1, v)); }
