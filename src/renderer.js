@@ -874,5 +874,89 @@ export class Renderer {
     ctx.restore();
   }
 
+  // ─── Particles ──────────────────────────────────────────────────────
+
+  drawParticles(pool) {
+    const ctx = this.ctx;
+    const scale = this.camera.scale;
+    for (let i = 0; i < pool.capacity; i += 1) {
+      const p = pool.items[i];
+      if (!p.active) continue;
+      const t = p.age / p.life;
+      const sc = this.ws(p.wx, p.wy, p.wz);
+      const alpha = (1 - easeOutCubic(t)) * p.alpha;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = p.color;
+      const r = p.size * scale * (1 - t * 0.5);
+      ctx.beginPath();
+      ctx.arc(sc.x, sc.y, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  // ─── EMP Wave Distortion ─────────────────────────────────────────────
+
+  drawEmpWave(empController, solenoids = [], lastActivatedId = null) {
+    if (!empController || !empController.enabled) return;
+    const ctx = this.ctx;
+    const { cssWidth: W, cssHeight: H } = this.camera;
+    const scale = this.camera.scale;
+    const targetSol = solenoids.find((s) => s.id === (empController.phase === EMP_PHASE.DISCHARGE ? empController.lastLockedId : lastActivatedId));
+
+    if (empController.phase === EMP_PHASE.WARNING && targetSol) {
+      const sc = this.ws(targetSol.wx, targetSol.wy, targetSol.wz || 0);
+      const pulse = 0.5 + 0.5 * Math.sin(this.wallTime * 16);
+      const r = (24 + pulse * 6) * scale;
+      ctx.save();
+      ctx.strokeStyle = PALETTE.EMP_VIOLET;
+      ctx.lineWidth = 2 * scale;
+      ctx.globalAlpha = 0.55 + pulse * 0.35;
+      ctx.setLineDash([5 * scale, 4 * scale]);
+      ctx.beginPath();
+      ctx.ellipse(sc.x, sc.y, r * 1.25, r * 0.65, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.font = `bold ${Math.max(9, 10 * scale)}px monospace`;
+      ctx.fillStyle = PALETTE.EMP_CORE;
+      ctx.textAlign = 'center';
+      ctx.fillText('⚡ EMP TARGET', sc.x, sc.y - 36 * scale);
+      ctx.restore();
+      return;
+    }
+
+    if (empController.phase !== EMP_PHASE.DISCHARGE) return;
+    const prog = empController.waveProgress;
+    const origin = targetSol ? this.ws(targetSol.wx, targetSol.wy, 0) : { x: W * 0.5, y: H * 0.42 };
+
+    ctx.save();
+    ctx.globalAlpha = (1 - prog) * 0.28;
+    ctx.strokeStyle = PALETTE.EMP_VIOLET;
+    ctx.lineWidth = 3;
+    const wavR = prog * Math.max(W, H) * 0.95;
+    ctx.beginPath();
+    ctx.arc(origin.x, origin.y, wavR, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.globalAlpha = (1 - prog) * 0.08;
+    ctx.fillStyle = PALETTE.EMP_VIOLET;
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // ─── Screen Flash Overlay ────────────────────────────────────────────
+
+  drawScreenFlash(feedback) {
+    if (feedback.flashAlpha < 0.01) return;
+    const ctx = this.ctx;
+    const { cssWidth: W, cssHeight: H } = this.camera;
+    ctx.save();
+    ctx.globalAlpha = feedback.flashAlpha;
+    ctx.fillStyle = feedback.flashColor;
+    ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+  }
+
   render() {}
 }
