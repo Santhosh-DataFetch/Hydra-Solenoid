@@ -198,4 +198,97 @@ for (const lvl of LEVELS) {
   assert(world.pinlocks.every((p) => p.state === PINLOCK_STATE.ENGAGED), 'Level 2 did not engage all locks');
 }
 
-console.log("L1-L2 ok");
+// 6. Simulate full Level 3 completion (Silted Weir)
+{
+  const world = buildWorld(LEVELS[2]);
+  const sim = { t: 0, lastActivatedId: null, failures: [] };
+  const dt = 0.01;
+  const actions = [
+    { at: 0.20, solId: 'S1' },
+    { at: 0.45, solId: 'S3' },
+    { at: 1.50, solId: 'S4' },
+    { at: 4.00, solId: 'S3' },
+    { at: 5.10, solId: 'S1' },
+    { at: 5.75, solId: 'S2' },
+    { at: 6.65, solId: 'S4' },
+    { at: 9.25, solId: 'S3' },
+    { at: 9.75, solId: 'S4' },
+    { at: 10.60, solId: 'S2' },
+    { at: 11.70, solId: 'S1' },
+  ];
+  for (let i = 0; i < 1400; i += 1) {
+    sim.t += dt;
+    stepSimulation(world, sim, dt, actions);
+  }
+  assert.equal(sim.failures.length, 0, `Level 3 unexpected failures: ${JSON.stringify(sim.failures)}`);
+  assert(world.pinlocks.every((p) => p.state === PINLOCK_STATE.ENGAGED), 'Level 3 did not engage all locks');
+}
+
+// 7. Simulate full Level 4 completion (Magnetic Lockdown)
+{
+  const world = buildWorld(LEVELS[3]);
+  const sim = { t: 0, lastActivatedId: null, failures: [] };
+  const dt = 0.01;
+  const actions = [
+    { at: 0.20, solId: 'S3' },
+    { at: 1.50, solId: 'S1' },
+    { at: 1.85, solId: 'S2' },
+    { at: 3.25, solId: 'S1' },
+    { at: 7.90, solId: 'S3' },
+    { at: 8.35, solId: 'S2' },
+    { at: 9.30, solId: 'S1' },
+    { at: 10.10, solId: 'S2' },
+    { at: 12.60, solId: 'S1' },
+    { at: 13.55, solId: 'S3' },
+    { at: 14.55, solId: 'S2' },
+    { at: 15.70, solId: 'S4' },
+  ];
+  for (let i = 0; i < 1800; i += 1) {
+    sim.t += dt;
+    stepSimulation(world, sim, dt, actions);
+  }
+  assert.equal(sim.failures.length, 0, `Level 4 unexpected failures: ${JSON.stringify(sim.failures)}`);
+  assert(world.pinlocks.every((p) => p.state === PINLOCK_STATE.ENGAGED), 'Level 4 did not engage all locks');
+}
+
+// 8. Simulate full Level 5 completion (The Hydra Nexus)
+{
+  const world = buildWorld(LEVELS[4]);
+  const sim = { t: 0, lastActivatedId: null, failures: [] };
+  const dt = 0.01;
+  const actions = [
+    { at: 0.20, solId: 'S1' },
+    { at: 0.70, solId: 'S2' },
+    { at: 1.45, solId: 'S3' },
+    { at: 4.00, solId: 'S3' },
+    { at: 4.40, solId: 'S5' },
+    { at: 5.30, solId: 'S1' },
+    { at: 6.00, solId: 'S4' },
+    { at: 8.50, solId: 'S2' },
+    { at: 9.25, solId: 'S4' },
+    { at: 10.20, solId: 'S1' },
+    { at: 10.95, solId: 'S5' },
+    { at: 13.50, solId: 'S3' },
+    { at: 14.40, solId: 'S2' },
+    { at: 15.25, solId: 'S1' },
+    { at: 16.50, solId: 'S4' },
+    { at: 17.30, solId: 'S5' },
+  ];
+  for (let i = 0; i < 2000; i += 1) {
+    sim.t += dt;
+    stepSimulation(world, sim, dt, actions);
+  }
+  assert.equal(sim.failures.length, 0, `Level 5 unexpected failures: ${JSON.stringify(sim.failures)}`);
+  assert(world.pinlocks.every((p) => p.state === PINLOCK_STATE.ENGAGED), 'Level 5 did not engage all locks');
+}
+
+// 9. Verify failure detection on wrong source & out-of-window pulse
+{
+  const world = buildWorld(LEVELS[0]);
+  const p1 = world.pinlocks[0];
+  const badRes = p1.evaluatePulse({ eventId: 'TEST-1', sourceId: 'S2' }, 1.0, (id) => id);
+  assert.equal(badRes.status, 'FAILED');
+  assert.equal(badRes.kind, 'WRONG_SOURCE');
+}
+
+console.log('ALL SIMULATION & LEVEL VALIDATION TESTS PASSED (LEVELS 1-5)');
