@@ -454,4 +454,139 @@ export class Game {
     }
   }
 
+  // ─── Sequence Failure ─────────────────────────────────────────────────
+
+  _onSequenceFailed(lock) {
+    this.seals -= 1;
+    this.ui.updateIntegrityPips(this.seals, this.maxSeals);
+    this.feedback.triggerFlash('#FFAD4D', 0.16);
+    this.feedback.triggerShake(3.2);
+    this.audio.playError();
+    this.ui.announce(`Sequence failed on ${lock.name}. Seals remaining: ${this.seals}.`, true);
+
+    const failureText = lock.failureReason || 'Cadence broken — sequence reset.';
+
+    // Clear stale in-flight pulses so they do not strike the newly re-armed lock
+    this.pulseSystem.pulses = [];
+    lock.rearmAfterFailure();
+
+    if (this.seals <= 0) {
+      this._onGameOver(failureText);
+      return;
+    }
+
+    this.ui.populateSeqFailedScreen(failureText, this.seals, this.maxSeals);
+    this.ui.showScreen('seqFailed');
+    this.state.transition(GAME_STATE.SEQUENCE_FAILED);
+  }
+
+  resumeFromSeqFailed() {
+    if (!this.state.is(GAME_STATE.SEQUENCE_FAILED)) return;
+    this.ui.hideAllScreens();
+    this.state.transition(GAME_STATE.PLAYING);
+    this._refreshObjectiveAndGuidance();
+  }
+
+  // ─── EMP Discharge ────────────────────────────────────────────────────
+
+  _onEmpDischarge(targetId, duration) {
+    this.feedback.triggerFlash('#9A75D4', 0.16);
+    this.feedback.triggerShake(2.6);
+    this.audio.playEmpDischarge();
+
+    if (!targetId) {
+      this._showTimedBanner('⚡ EMP DISCHARGED — No solenoid recently active.', 2000);
+      return;
+    }
+
+    const sol = this.solenoids.find((s) => s.id === targetId);
+    if (sol) {
+      sol.applyEmpLock(duration);
+      this.particles.emitBurst(sol.wx, sol.wy, sol.wz || 0, 26, 'spark', '#9A75D4', 1.9);
+      this._showTimedBanner(`⚡ EMP LOCKED ${sol.name} (${sol.shortLabel}) for ${duration.toFixed(1)}s — use another switch!`, 2600);
+      this.ui.announce(`EMP discharged. ${sol.name} locked for ${duration.toFixed(1)} seconds. Other coils remain active.`, true);
+    }
+  }
+
+  // ─── Level Complete / Game Over / Victory ─────────────────────────────
+
+  _onLevelComplete() {
+    clearTimeout(this._bannerTimer);
+    this.ui.hideBanner();
+    this.state.transition(GAME_STATE.LEVEL_COMPLETE);
+    this.audio.playVictory();
+    this.feedback.triggerFlash('#71E6E0', 0.16);
+
+    const hasNext = this.levelIdx + 1 < LEVELS.length;
+    const stats = this._buildStats();
+    this.ui.populateCompleteScreen(this.levelDef, stats, hasNext, this.levelIdx + 2);
+    this.ui.showScreen('complete');
+  }
+
+  _onGameOver(reason = 'All hydraulic seals ruptured under desynchronized pressure.') {
+    clearTimeout(this._bannerTimer);
+    this.ui.hideBanner();
+    const reasonEl = document.getElementById('gameover-reason');
+    if (reasonEl) reasonEl.textContent = reason;
+    this.state.transition(GAME_STATE.GAME_OVER);
+    this.audio.playDefeat();
+    this.ui.showScreen('gameover');
+    this.ui.announce('Hydraulic breach — game over.', true);
+  }
+
+  triggerVictory() {
+    clearTimeout(this._bannerTimer);
+    this.ui.hideBanner();
+    this.state.transition(GAME_STATE.GAME_COMPLETE);
+    this.audio.playVictory();
+    const stats = this._buildStats();
+    this.ui.populateVictoryScreen(stats);
+    this.ui.showScreen('victory');
+    this.ui.announce('All aqueduct locks engaged. Victory!', true);
+  }
+
+  _buildStats() {
+    const elapsed = Math.max(1, Math.round((Date.now() - this._startTime) / 1000));
+    return {
+      'ELAPSED': `${elapsed}s`,
+      'PULSES FIRED': this._activations,
+      'LOCKS ENGAGED': `${this.locksEngaged} / ${this.totalLocks}`,
+      'SEALS LEFT': `${this.seals} / ${this.maxSeals}`,
+      'SECTOR': `0${this.levelIdx + 1}`,
+    };
+  }
+
+  // ─── Pause / Resume / Restart ─────────────────────────────────────────
+
+  pause() {
+    if (!this.state.is(GAME_STATE.PLAYING)) return;
+    this.state.transition(GAME_STATE.PAUSED);
+    const dlg = document.getElementById('dialog-pause');
+    if (dlg && !dlg.open) dlg.showModal();
+  }
+
+  resume() {
+    if (!this.state.is(GAME_STATE.PAUSED)) return;
+    this.state.transition(GAME_STATE.PLAYING);
+  }
+
+  restartLevel() {
+    clearTimeout(this._bannerTimer);
+    this.ui.hideBanner();
+    this.loadLevel(this.levelIdx);
+    this.ui.hideAllScreens();
+    this.state.transition(GAME_STATE.PLAYING);
+  }
+
+  // ─── Helpers ─────────────────────────────────────────────────────────
+
+  _getActiveLock() {
+    return (
+      this.pinlocks.find((p) => p.state === PINLOCK_STATE.IN_PROGRESS) ||
+      this.pinlocks.find((p) => p.state === PINLOCK_STATE.ARMED) ||
+      this.pinlocks.find((p) => p.state === PINLOCK_STATE.FAILED) ||
+      this.pinlocks[0] ||
+      null
+    );
+  }
 }
