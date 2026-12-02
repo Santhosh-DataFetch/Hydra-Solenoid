@@ -257,4 +257,201 @@ export class Game {
     });
   }
 
+  // ─── Input Handling ───────────────────────────────────────────────────
+
+  handleKeyboard(keys) {
+    if (!this.state.is(GAME_STATE.PLAYING)) return;
+
+    for (const { code, key } of keys) {
+      if (['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6'].includes(code)) {
+        const idx = parseInt(key, 10) - 1;
+        const sol = this.solenoids[idx];
+        if (sol) {
+          this._selectSolenoid(sol.id);
+          this.audio.playSelect();
+        }
+        continue;
+      }
+      if (code === 'Space' || code === 'Enter') {
+        this._activateSelected();
+        continue;
+      }
+      if (code === 'Tab') {
+        const cur = this.solenoids.findIndex((s) => s.id === this.selectedId);
+        const next = (cur + 1) % Math.max(1, this.solenoids.length);
+        if (this.solenoids[next]) {
+          this._selectSolenoid(this.solenoids[next].id);
+          this.audio.playSelect();
+        }
+        continue;
+      }
+      if (code === 'Escape') {
+        this.pause();
+      }
+    }
+  }
+
+  handleCanvasClick(clicks) {
+    if (!this.state.is(GAME_STATE.PLAYING)) return;
+
+    for (const { x, y } of clicks) {
+      let hit = null;
+      let bestDist = Infinity;
+      const hitR = Math.max(24, 28 * this.camera.scale);
+
+      for (const sol of this.solenoids) {
+        const sc = this.camera.worldToScreen(sol.wx, sol.wy, sol.wz);
+        const dist = Math.hypot(x - sc.x, y - sc.y);
+        if (hitTestCircle(x, y, sc.x, sc.y, hitR) && dist < bestDist) {
+          hit = sol;
+          bestDist = dist;
+        }
+      }
+
+      if (hit) {
+        if (this.selectedId === hit.id) this._activateSelected();
+        else {
+          this._selectSolenoid(hit.id);
+          this.audio.playSelect();
+        }
+      }
+    }
+  }
+
+  handleHover(mx, my) {
+    const hitR = Math.max(24, 28 * this.camera.scale);
+    let anyHovered = false;
+    for (const sol of this.solenoids) {
+      const sc = this.camera.worldToScreen(sol.wx, sol.wy, sol.wz);
+      sol.hovered = hitTestCircle(mx, my, sc.x, sc.y, hitR);
+      if (sol.hovered) anyHovered = true;
+    }
+    this.renderer.canvas.style.cursor = anyHovered ? 'pointer' : 'default';
+  }
+
+  handleQuickBarClick(solId) {
+    if (!this.state.is(GAME_STATE.PLAYING)) return;
+    if (this.selectedId === solId) this._activateSelected();
+    else {
+      this._selectSolenoid(solId);
+      this.audio.playSelect();
+    }
+  }
+
+  // ─── Selection & Activation ───────────────────────────────────────────
+
+  _selectSolenoid(id) {
+    for (const sol of this.solenoids) sol.selected = sol.id === id;
+    this.selectedId = id;
+  }
+
+  _activateSelected() {
+    if (!this.selectedId) return;
+    const sol = this.solenoids.find((s) => s.id === this.selectedId);
+    if (!sol) return;
+
+    const check = sol.canActivate();
+    if (!check.ok) {
+      this.feedback.triggerShake(1.8);
+      this.audio.playBlocked();
+      if (check.code === 'EMP_LOCKED') {
+        this._showTimedBanner(`⚡ ${sol.name} EMP-locked (${sol.empLockRemaining.toFixed(1)}s) — use another coil!`, 2000);
+        this.ui.announce(`${sol.name} EMP locked. ${sol.empLockRemaining.toFixed(1)}s remaining.`, true);
+      } else if (check.code === 'COOLDOWN') {
+        this._showTimedBanner(`${sol.name} recharging (${sol.cooldownRemaining.toFixed(2)}s)`, 1000);
+      }
+      return;
+    }
+
+    sol.activate();
+    this.lastActivatedId = sol.id;
+    this._activations += 1;
+
+    this.pulseSystem.dispatchFromSolenoid(sol.id, this.simTime, this.network, {
+      onBlocked: (edge, fg) => {
+        if (fg.isSilted()) {
+          this._showTimedBanner(`Channel ${edge.from}→${edge.to} is SILTED — using open branch.`, 2200);
+        }
+      },
+    });
+    this.pulseSystem.addRipple(sol.wx, sol.wy, '#71E6E0', 0.65);
+
+    this.audio.playSolenoidPulse();
+    this.particles.emitBurst(sol.wx, sol.wy, sol.wz || 0, 12, 'droplet', '#71E6E0', 1.25);
+    this.feedback.triggerFlash('rgba(113,230,224,0.2)', 0.08);
+    if (this.levelIdx === 0 && this._activations === 1) {
+      this._showTimedBanner('Pulse dispatched! Fire Beat 2 within the glowing cyan window.', 3500);
+    }
+  }
+
+  // ─── Pulse at Pin-Lock ────────────────────────────────────────────────
+
+  _onPulseAtPinLock(pulse, lock) {
+    if (lock.state === PINLOCK_STATE.ENGAGED) return;
+    if (lock.state === PINLOCK_STATE.SEALED) {
+      this._showTimedBanner(`${lock.name} is sealed — engage the active lock first.`, 1800);
+      return;
+    }
+
+    const resolveName = (id) => this.solenoids.find((s) => s.id === id)?.shortLabel || id;
+    const result = lock.evaluatePulse(pulse, this.simTime, resolveName);
+
+    if (result.ignored) return;
+
+    if (result.status === 'STEP_OK') {
+      const isPerfect = result.judgment?.kind === 'perfect';
+      this.audio.playPinStep(isPerfect);
+      this.particles.emitBurst(lock.wx, lock.wy, lock.wz || 0, 8, 'spark', '#71E6E0', 0.9);
+      this.ui.showTimingJudgment(result.judgment?.label || 'OK', result.judgment?.kind || 'perfect');
+      this._refreshObjectiveAndGuidance();
+      return;
+    }
+
+    if (result.status === 'ENGAGED') {
+      this.audio.playPinStep(true);
+      this.ui.showTimingJudgment(result.judgment?.label || 'ENGAGED', 'perfect');
+      this._onLockEngaged(lock);
+      return;
+    }
+
+    if (result.status === 'FAILED') {
+      this.ui.showTimingJudgment(result.judgment?.label || 'FAILED', 'miss');
+      this._onSequenceFailed(lock);
+    }
+  }
+
+  // ─── Lock Engagement ──────────────────────────────────────────────────
+
+  _onLockEngaged(lock) {
+    this.locksEngaged += 1;
+    this.audio.playLockEngage();
+    this.feedback.triggerFlash('#71E6E0', 0.14);
+    this.feedback.triggerShake(1.6);
+    this.particles.emitBurst(lock.wx, lock.wy, lock.wz || 0, 22, 'spark', '#71E6E0', 1.6);
+    this.ui.announce(`Pin-lock ${lock.name} engaged!`, true);
+    this.ui.updateLockCount(this.locksEngaged, this.totalLocks);
+
+    for (const fg of this.floodgates) {
+      if (fg.unlockOnLockId === lock.id && fg.state !== FLOODGATE_STATE.OPEN) {
+        fg.triggerUnlock();
+        this.ui.announce(`Floodgate ${fg.name} opening.`);
+      }
+      if (fg.closeOnLockId === lock.id && fg.state === FLOODGATE_STATE.OPEN) {
+        fg.triggerClose();
+      }
+    }
+    this.ui.updateFloodgateList(this.floodgates);
+    this._lastGateSignature = this._gateSignature();
+
+    const nextSealed = this.pinlocks.find((p) => p.state === PINLOCK_STATE.SEALED);
+    if (nextSealed) {
+      nextSealed.arm();
+      this._refreshObjectiveAndGuidance();
+    }
+
+    if (this.locksEngaged >= this.totalLocks) {
+      this._onLevelComplete();
+    }
+  }
+
 }
